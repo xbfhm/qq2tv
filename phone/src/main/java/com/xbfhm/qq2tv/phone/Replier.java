@@ -34,15 +34,19 @@ public final class Replier {
         }
     }
 
-    /** 主入口：优先通知直连回复；锁屏时排队等解锁；解锁后走无障碍或剪贴板 */
     public static void reply(Context ctx, String pkg, String title, String text, Cb cb) {
+        reply(ctx, pkg, title, text, "", cb);
+    }
+
+    /** 主入口：优先通知直连回复；锁屏时排队等解锁；解锁后走无障碍或剪贴板 */
+    public static void reply(Context ctx, String pkg, String title, String text, String ackId, Cb cb) {
         StatusBarNotification sbn = NotifListener.findRecent(pkg, title);
         if (sendViaNotification(ctx, sbn, text)) {
             cb.done(true, "已通过 QQ 通知通道发送");
             return;
         }
         if (isLocked(ctx)) {
-            ReplyQueue.add(ctx, pkg, title, text);
+            ReplyQueue.add(ctx, pkg, title, text, ackId);
             cb.done(false, "手机锁屏中，已排队，解锁后自动发送");
             return;
         }

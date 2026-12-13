@@ -174,19 +174,22 @@ public class ForwardService extends Service {
         JSONObject first = items.get(0);
         final String id = first.optString("id", "");
         try {
+            final String ackId = first.optString("ack", "");
             boolean started = Replier.retryOne(this, first, new Runnable() {
                 @Override
                 public void run() {
                     ReplyQueue.remove(ForwardService.this, id);
                     status = "锁屏时排队的回复已发送";
                     note(status);
+                    if (!ackId.isEmpty()) Sender.postReplyAck(ForwardService.this, ackId);
                 }
             });
-            if (!started) {
-                // 直连和无障碍都用不了：不再无限重试，直接复制到剪贴板后清掉
-                if (!Replier.isLocked(this) && !AutoSendService.isReady()) {
-                    ReplyQueue.remove(this, id);
-                }
+            if (!started && !Replier.isLocked(this) && !AutoSendService.isReady()) {
+                // 直连和无障碍都用不了：复制到剪贴板后清掉，避免无限重试
+                Replier.copy(this, first.optString("text", ""));
+                ReplyQueue.remove(this, id);
+                status = "排队的回复已复制到剪贴板，去 QQ 粘贴发送";
+                note(status);
             }
         } catch (Throwable t) {
             Log.w(TAG, "retry queue: " + t);
@@ -216,13 +219,13 @@ public class ForwardService extends Service {
             final String text = r.optString("text", "");
             status = "电视发来回复，正在送进 QQ…";
             note(status);
-            Replier.reply(getApplicationContext(), "com.tencent.mobileqq", title, text, new Replier.Cb() {
+            Replier.reply(getApplicationContext(), "com.tencent.mobileqq", title, text, id, new Replier.Cb() {
                 @Override
                 public void done(boolean ok, String info) {
                     Log.i(TAG, "tv reply: " + ok + " " + info);
                     status = "电视回复：" + info;
                     note(status);
-                    Sender.postReplyAck(ForwardService.this, id);
+                    if (ok) Sender.postReplyAck(ForwardService.this, id);
                 }
             });
         } catch (Throwable t) {

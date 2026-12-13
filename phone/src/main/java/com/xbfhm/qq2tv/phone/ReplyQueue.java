@@ -25,7 +25,7 @@ public final class ReplyQueue {
         return c.getSharedPreferences(SP, Context.MODE_PRIVATE);
     }
 
-    public static synchronized void add(Context c, String pkg, String title, String text) {
+    public static synchronized void add(Context c, String pkg, String title, String text, String ackId) {
         try {
             JSONArray arr = read(c);
             for (int i = 0; i < arr.length(); i++) {
@@ -38,6 +38,7 @@ public final class ReplyQueue {
             o.put("title", title == null ? "" : title);
             o.put("text", text == null ? "" : text);
             o.put("t", System.currentTimeMillis());
+            o.put("ack", ackId == null ? "" : ackId);
             arr.put(o);
             while (arr.length() > MAX) arr.remove(0);
             sp(c).edit().putString(KEY, arr.toString()).apply();
