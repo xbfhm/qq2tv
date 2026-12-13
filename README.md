@@ -6,11 +6,11 @@
 
 | 端 | APK | 作用 |
 | --- | --- | --- |
-| 电视 | `QQ2TV-TV_1.0.0.apk` | 开机打开，占满屏幕显示消息，遥控器操作 |
-| 手机 | `QQ2TV-Phone_1.0.0.apk` | 监听 QQ 通知，通过同一 WiFi 推给电视 |
+| 电视 | `QQ2TV-TV.apk`（v1.0.1） | 开机打开，占满屏幕显示消息，遥控器操作 |
+| 手机 | `QQ2TV-Phone.apk`（v1.0.1） | 监听 QQ 通知，通过同一 WiFi 推给电视 |
 
-电视端下载：https://github.com/xbfhm/qq2tv/releases/download/latest/QQ2TV-TV_1.0.0.apk
-手机端下载：https://github.com/xbfhm/qq2tv/releases/download/latest/QQ2TV-Phone_1.0.0.apk
+电视端下载：https://github.com/xbfhm/qq2tv/releases/download/latest/QQ2TV-TV.apk
+手机端下载：https://github.com/xbfhm/qq2tv/releases/download/latest/QQ2TV-Phone.apk
 
 ## 电视端使用
 

@@ -22,51 +22,89 @@ public final class Sender {
         void done(boolean ok, String info);
     }
 
+    private static final class Result {
+        boolean ok;
+        String info;
+
+        Result(boolean ok, String info) {
+            this.ok = ok;
+            this.info = info;
+        }
+    }
+
     private Sender() {
     }
 
+    /**
+     * 发送一条消息到电视。失败会自动重新发现电视再试一次（应对电视 IP 变化）。
+     */
     public static void send(final Context ctx, final String pkg, final String app,
                             final String title, final String text, final String key, final Cb cb) {
         final Context appCtx = ctx.getApplicationContext() == null ? ctx : ctx.getApplicationContext();
         new Thread(new Runnable() {
             @Override
             public void run() {
-                String ip = Prefs.ip(appCtx);
-                if (ip.isEmpty()) ip = discover(appCtx, 1600);
-                if (ip == null || ip.isEmpty()) {
-                    cb2(cb, false, "没找到电视：请确认电视端 App 正在运行、手机和电视连同一个 WiFi");
-                    return;
+                String lastErr = "未知错误";
+                for (int attempt = 0; attempt < 2; attempt++) {
+                    String ip = Prefs.ip(appCtx);
+                    if (ip.isEmpty()) ip = discover(appCtx, 1600);
+                    if (ip == null || ip.isEmpty()) {
+                        lastErr = "没找到电视：确认电视端 App 正在运行、手机和电视连同一个 WiFi";
+                        sleep(600);
+                        continue;
+                    }
+                    Result r = post(ip, pkg, app, title, text, key);
+                    if (r.ok) {
+                        cb2(cb, true, r.info);
+                        return;
+                    }
+                    lastErr = r.info;
+                    Prefs.setIp(appCtx, "");
+                    sleep(700);
                 }
-                try {
-                    JSONObject o = new JSONObject();
-                    o.put("pkg", pkg == null ? "" : pkg);
-                    o.put("app", app == null ? "" : app);
-                    o.put("title", title == null ? "" : title);
-                    o.put("text", text == null ? "" : text);
-                    o.put("time", System.currentTimeMillis());
-                    o.put("key", key == null ? "" : key);
-                    byte[] body = o.toString().getBytes(StandardCharsets.UTF_8);
-
-                    HttpURLConnection c = (HttpURLConnection) new URL("http://" + ip + ":8787/msg").openConnection();
-                    c.setConnectTimeout(4000);
-                    c.setReadTimeout(4000);
-                    c.setRequestMethod("POST");
-                    c.setDoOutput(true);
-                    c.setFixedLengthStreamingMode(body.length);
-                    c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-                    OutputStream os = c.getOutputStream();
-                    os.write(body);
-                    os.flush();
-                    os.close();
-                    int code = c.getResponseCode();
-                    c.disconnect();
-                    cb2(cb, code == 200, "已发送 → " + ip + " (HTTP " + code + ")");
-                } catch (Throwable t) {
-                    Log.w("QQ2TV", "send: " + t);
-                    cb2(cb, false, "发送失败：" + t);
-                }
+                cb2(cb, false, lastErr);
             }
         }, "qq2tv-send").start();
+    }
+
+    private static void sleep(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (Exception ignore) {
+            // ignore
+        }
+    }
+
+    private static Result post(String ip, String pkg, String app, String title, String text, String key) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("pkg", pkg == null ? "" : pkg);
+            o.put("app", app == null ? "" : app);
+            o.put("title", title == null ? "" : title);
+            o.put("text", text == null ? "" : text);
+            o.put("time", System.currentTimeMillis());
+            o.put("key", key == null ? "" : key);
+            byte[] body = o.toString().getBytes(StandardCharsets.UTF_8);
+
+            HttpURLConnection c = (HttpURLConnection) new URL("http://" + ip + ":8787/msg").openConnection();
+            c.setConnectTimeout(4000);
+            c.setReadTimeout(4000);
+            c.setRequestMethod("POST");
+            c.setDoOutput(true);
+            c.setFixedLengthStreamingMode(body.length);
+            c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+            OutputStream os = c.getOutputStream();
+            os.write(body);
+            os.flush();
+            os.close();
+            int code = c.getResponseCode();
+            c.disconnect();
+            if (code == 200) return new Result(true, "已发送 → " + ip);
+            return new Result(false, "电视返回 HTTP " + code + "（" + ip + "）");
+        } catch (Throwable t) {
+            Log.w("QQ2TV", "send: " + t);
+            return new Result(false, "发送失败：" + t);
+        }
     }
 
     private static void cb2(Cb cb, boolean ok, String info) {

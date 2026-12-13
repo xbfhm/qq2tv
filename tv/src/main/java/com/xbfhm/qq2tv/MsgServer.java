@@ -155,7 +155,14 @@ public class MsgServer {
 
         if ("POST".equalsIgnoreCase(method) && (pathOnly.equals("/msg") || pathOnly.equals("/"))) {
             String raw = new String(body, 0, off, StandardCharsets.UTF_8);
-            JSONObject o = new JSONObject(raw);
+            JSONObject o;
+            try {
+                o = new JSONObject(raw);
+            } catch (Throwable t) {
+                Log.w(TAG, "bad json: " + t);
+                respond(s, 400, "{\"ok\":false,\"err\":\"bad json\"}");
+                return;
+            }
             Message m = new Message();
             m.pkg = o.optString("pkg", "");
             m.app = o.optString("app", "QQ");

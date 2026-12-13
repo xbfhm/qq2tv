@@ -44,8 +44,8 @@ jobs:
           echo "--- tv outputs ---"; ls -l tv/build/outputs/apk/debug/ || true
           echo "--- phone outputs ---"; ls -l phone/build/outputs/apk/debug/ || true
           mkdir -p dist
-          cp "$(ls tv/build/outputs/apk/debug/*.apk | head -1)" dist/QQ2TV-TV_1.0.0.apk
-          cp "$(ls phone/build/outputs/apk/debug/*.apk | head -1)" dist/QQ2TV-Phone_1.0.0.apk
+          cp "$(ls tv/build/outputs/apk/debug/*.apk | head -1)" dist/QQ2TV-TV.apk
+          cp "$(ls phone/build/outputs/apk/debug/*.apk | head -1)" dist/QQ2TV-Phone.apk
           ls -l dist
 
       - name: Upload build log on failure
@@ -62,10 +62,10 @@ jobs:
           tag_name: latest
           name: QQ 消息屏 最新构建
           body: |
-            电视端：QQ2TV-TV_1.0.0.apk（装在电视上，负责显示）
-            手机端：QQ2TV-Phone_1.0.0.apk（装在手机上，负责转发 QQ 通知）
+            电视端：QQ2TV-TV.apk（1.0.1，装在电视上，负责显示）
+            手机端：QQ2TV-Phone.apk（1.0.1，装在手机上，负责转发 QQ 通知）
           files: |
-            dist/QQ2TV-TV_1.0.0.apk
-            dist/QQ2TV-Phone_1.0.0.apk
+            dist/QQ2TV-TV.apk
+            dist/QQ2TV-Phone.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
