@@ -1,0 +1,40 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.xbfhm.qq2tv.phone'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.xbfhm.qq2tv.phone"
+        minSdk 21
+        targetSdk 26
+        versionCode 1
+        versionName "1.0.0"
+    }
+
+    signingConfigs {
+        release {
+            storeFile file('../keystore/qq2tv-release.jks')
+            storePassword 'qq2tv2026'
+            keyAlias 'qq2tv'
+            keyPassword 'qq2tv2026'
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.release
+        }
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

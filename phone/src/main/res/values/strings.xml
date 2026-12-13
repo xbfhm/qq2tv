@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">QQ 消息屏 · 手机端</string>
+    <string name="intro">开启后，手机收到的 QQ 通知会实时显示到电视上。回复仍然在手机上操作。</string>
+    <string name="step1">第一步：给本应用通知使用权</string>
+    <string name="grant">打开通知使用权设置</string>
+    <string name="step2">第二步：找到并连接电视</string>
+    <string name="search">搜索电视</string>
+    <string name="ip_hint">电视 IP（留空则自动搜索）</string>
+    <string name="step3">第三步：测试</string>
+    <string name="test">发送测试消息</string>
+    <string name="sw_hint">转发通知</string>
+    <string name="pkg_hint">要转发的应用包名，逗号分隔</string>
+</resources>

@@ -1,0 +1,71 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('**/*.gradle', '**/gradle-wrapper.properties') }}
+          restore-keys: gradle-
+
+      - name: Build
+        run: |
+          set -o pipefail
+          if [ ! -f gradlew ]; then
+            curl -sL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.5-bin.zip
+            unzip -q /tmp/gradle.zip -d /tmp
+            /tmp/gradle-8.5/bin/gradle assembleDebug > build.log 2>&1 || { echo "=== BUILD FAILED, 日志尾部 ==="; tail -c 9000 build.log; exit 1; }
+          else
+            ./gradlew assembleDebug > build.log 2>&1 || { echo "=== BUILD FAILED, 日志尾部 ==="; tail -c 9000 build.log; exit 1; }
+          fi
+          echo "=== BUILD OK ==="
+          echo "--- tv outputs ---"; ls -l tv/build/outputs/apk/debug/ || true
+          echo "--- phone outputs ---"; ls -l phone/build/outputs/apk/debug/ || true
+          mkdir -p dist
+          cp "$(ls tv/build/outputs/apk/debug/*.apk | head -1)" dist/QQ2TV-TV_1.0.0.apk
+          cp "$(ls phone/build/outputs/apk/debug/*.apk | head -1)" dist/QQ2TV-Phone_1.0.0.apk
+          ls -l dist
+
+      - name: Upload build log on failure
+        if: failure()
+        run: |
+          tail -c 90000 build.log > ci-log.txt || true
+          git add ci-log.txt 2>/dev/null || true
+          git -c user.name=ci -c user.email=ci@localhost commit -m "ci log" 2>/dev/null || true
+          git push origin HEAD:ci-log --force 2>/dev/null || true
+
+      - name: Release APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: QQ 消息屏 最新构建
+          body: |
+            电视端：QQ2TV-TV_1.0.0.apk（装在电视上，负责显示）
+            手机端：QQ2TV-Phone_1.0.0.apk（装在手机上，负责转发 QQ 通知）
+          files: |
+            dist/QQ2TV-TV_1.0.0.apk
+            dist/QQ2TV-Phone_1.0.0.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">QQ 消息屏</string>
+    <string name="header">QQ 消息屏</string>
+    <string name="waiting">等待手机连接</string>
+    <string name="connected">手机已连接</string>
+    <string name="empty_hint">还没有消息\n\n在手机上打开「QQ 消息屏 · 手机端」，\n给 QQ 通知授权后，来消息就会出现在这里</string>
+    <string name="footer_hint">遥控器：上下选择 · 左右翻页 · OK 展开全文 · 菜单键清空 · 返回退出</string>
+</resources>
