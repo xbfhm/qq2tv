@@ -237,7 +237,8 @@ public class MainActivity extends Activity {
             sb.append("电视：").append(ip);
         }
         sb.append("\n常驻服务：").append(ForwardService.status);
-        sb.append("\n待补发：").append(Outbox.size(this)).append(" 条");
+        sb.append("\n待补发：").append(Outbox.size(this)).append(" 条")
+                .append("   锁屏待发：").append(ReplyQueue.size(this)).append(" 条");
         sb.append("\n自动发送：").append(AutoSendService.isReady() ? "可用" : "未开启（点下面的无障碍按钮）");
         sb.append("\n监听服务：").append(NotifListener.bound ? "运行中" : (ok ? "已授权但未连上（切一下开关或重启手机）" : "未授权"));
         statusText.setText(sb.toString());

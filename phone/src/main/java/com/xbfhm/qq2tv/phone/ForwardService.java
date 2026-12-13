@@ -5,7 +5,10 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.os.Build;
 import android.os.IBinder;
 import android.util.Log;
@@ -37,6 +40,7 @@ public class ForwardService extends Service {
     private volatile boolean running = true;
     private volatile String lastPendingId = "";
     private volatile String lastOutId = "";
+    private BroadcastReceiver unlockReceiver;
     private Thread worker;
 
     @Override
@@ -53,6 +57,23 @@ public class ForwardService extends Service {
         } catch (Throwable t) {
             Log.w(TAG, "startForeground failed: " + t);
         }
+        try {
+            unlockReceiver = new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context c, Intent i) {
+                    new Thread(new Runnable() {
+                        @Override
+                        public void run() {
+                            retryQueuedReplies();
+                        }
+                    }, "qq2tv-unlock").start();
+                }
+            };
+            registerReceiver(unlockReceiver, new IntentFilter(Intent.ACTION_USER_PRESENT));
+        } catch (Throwable t) {
+            Log.w(TAG, "register unlock: " + t);
+        }
+
         worker = new Thread(new Runnable() {
             @Override
             public void run() {
@@ -71,6 +92,11 @@ public class ForwardService extends Service {
     @Override
     public void onDestroy() {
         running = false;
+        try {
+            if (unlockReceiver != null) unregisterReceiver(unlockReceiver);
+        } catch (Throwable t) {
+            // ignore
+        }
         super.onDestroy();
     }
 
@@ -112,6 +138,7 @@ public class ForwardService extends Service {
                 try {
                     pollPending(Prefs.ip(this));
                     pollOutbox(Prefs.ip(this));
+                    retryQueuedReplies();
                 } catch (Throwable t) {
                     Log.w(TAG, "poll: " + t);
                 }
@@ -137,6 +164,32 @@ public class ForwardService extends Service {
             Sender.Result r = Sender.post(ip, o);
             if (!r.ok) return;
             Outbox.remove(this, o.optString("key", ""));
+        }
+    }
+
+    private void retryQueuedReplies() {
+        if (Replier.isLocked(this)) return;
+        java.util.List<JSONObject> items = ReplyQueue.all(this);
+        if (items.isEmpty()) return;
+        JSONObject first = items.get(0);
+        final String id = first.optString("id", "");
+        try {
+            boolean started = Replier.retryOne(this, first, new Runnable() {
+                @Override
+                public void run() {
+                    ReplyQueue.remove(ForwardService.this, id);
+                    status = "锁屏时排队的回复已发送";
+                    note(status);
+                }
+            });
+            if (!started) {
+                // 直连和无障碍都用不了：不再无限重试，直接复制到剪贴板后清掉
+                if (!Replier.isLocked(this) && !AutoSendService.isReady()) {
+                    ReplyQueue.remove(this, id);
+                }
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "retry queue: " + t);
         }
     }
 
