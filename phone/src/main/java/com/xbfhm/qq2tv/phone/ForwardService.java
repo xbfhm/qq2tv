@@ -82,8 +82,12 @@ public class ForwardService extends Service {
                 if (ip.isEmpty()) ip = Sender.discover(this, 1500);
                 if (ip != null && !ip.isEmpty()) {
                     ok = ping(ip);
-                    text = ok ? ("已连接 " + ip) : ("连不上 " + ip + "，重试中");
-                    if (!ok) Prefs.setIp(this, "");
+                    if (ok) {
+                        text = "已连接 " + ip;
+                    } else {
+                        text = "连不上 " + ip + "，重试中";
+                        Prefs.setIp(this, "");
+                    }
                 } else {
                     text = "没找到电视，正在搜索";
                 }
@@ -92,20 +96,29 @@ public class ForwardService extends Service {
             }
             online = ok;
             status = text;
-            if (ok) {
+            note(text);
+            if (!ok) {
+                sleep(5000);
+                continue;
+            }
+            // 在线时每 3 秒拉一次「待回复」请求，21 秒后再 ping 一次
+            for (int i = 0; i < 7 && running; i++) {
                 try {
                     pollPending(Prefs.ip(this));
                 } catch (Throwable t) {
                     Log.w(TAG, "poll: " + t);
                 }
+                sleep(3000);
             }
-            try {
-                NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-                if (nm != null) nm.notify(NID, buildNote(text));
-            } catch (Throwable ignore) {
-                // ignore
-            }
-            sleep(ok ? 20000 : 8000);
+        }
+    }
+
+    private void note(String text) {
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (nm != null) nm.notify(NID, buildNote(text));
+        } catch (Throwable ignore) {
+            // ignore
         }
     }
 
