@@ -98,22 +98,28 @@ public class MsgServer {
     }
 
     private void acceptLoop() {
-        try {
-            serverSocket = new ServerSocket(TCP_PORT);
-            serverSocket.setReuseAddress(true);
-            Log.i(TAG, "tcp listening on " + TCP_PORT);
-        } catch (Exception e) {
-            Log.e(TAG, "tcp bind failed", e);
-            return;
-        }
         while (running) {
+            if (serverSocket == null || serverSocket.isClosed()) {
+                try {
+                    serverSocket = new ServerSocket(TCP_PORT);
+                    serverSocket.setReuseAddress(true);
+                    Log.i(TAG, "tcp listening on " + TCP_PORT);
+                } catch (Exception e) {
+                    Log.e(TAG, "tcp bind failed: " + e);
+                    sleep(3000);
+                    continue;
+                }
+            }
             Socket s = null;
             try {
                 s = serverSocket.accept();
                 s.setSoTimeout(6000);
                 handle(s);
             } catch (Exception e) {
-                if (running) Log.w(TAG, "tcp: " + e);
+                if (running) {
+                    Log.w(TAG, "tcp: " + e);
+                    sleep(500);
+                }
             } finally {
                 try {
                     if (s != null) s.close();
@@ -121,6 +127,14 @@ public class MsgServer {
                     // ignore
                 }
             }
+        }
+    }
+
+    private void sleep(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (Exception ignore) {
+            // ignore
         }
     }
 
@@ -279,16 +293,19 @@ public class MsgServer {
     }
 
     private void udpLoop() {
-        try {
-            udpSocket = new DatagramSocket(UDP_PORT);
-            udpSocket.setBroadcast(true);
-            Log.i(TAG, "udp listening on " + UDP_PORT);
-        } catch (Exception e) {
-            Log.e(TAG, "udp bind failed", e);
-            return;
-        }
         byte[] buf = new byte[256];
         while (running) {
+            if (udpSocket == null || udpSocket.isClosed()) {
+                try {
+                    udpSocket = new DatagramSocket(UDP_PORT);
+                    udpSocket.setBroadcast(true);
+                    Log.i(TAG, "udp listening on " + UDP_PORT);
+                } catch (Exception e) {
+                    Log.e(TAG, "udp bind failed: " + e);
+                    sleep(3000);
+                    continue;
+                }
+            }
             try {
                 DatagramPacket p = new DatagramPacket(buf, buf.length);
                 udpSocket.receive(p);
@@ -300,7 +317,10 @@ public class MsgServer {
                     udpSocket.send(new DatagramPacket(out, out.length, p.getAddress(), p.getPort()));
                 }
             } catch (Exception e) {
-                if (running) Log.w(TAG, "udp: " + e);
+                if (running) {
+                    Log.w(TAG, "udp: " + e);
+                    sleep(500);
+                }
             }
         }
     }

@@ -6,8 +6,8 @@
 
 | 端 | APK | 作用 |
 | --- | --- | --- |
-| 电视 | `QQ2TV-TV.apk`（v1.1.0） | 开机打开，占满屏幕显示消息，遥控器操作 |
-| 手机 | `QQ2TV-Phone.apk`（v1.1.0） | 监听 QQ 通知，通过同一 WiFi 推给电视 |
+| 电视 | `QQ2TV-TV.apk`（v1.2.0） | 开机打开，占满屏幕显示消息，遥控器操作 |
+| 手机 | `QQ2TV-Phone.apk`（v1.2.0） | 监听 QQ 通知，通过同一 WiFi 推给电视 |
 
 电视端下载：https://github.com/xbfhm/qq2tv/releases/download/latest/QQ2TV-TV.apk
 手机端下载：https://github.com/xbfhm/qq2tv/releases/download/latest/QQ2TV-Phone.apk
@@ -26,7 +26,7 @@
 3. 点「发送测试消息」，电视上出现一条消息就说明通了
 4. 「转发通知」开关控制是否转发；默认只转发 QQ 和 TIM 的通知
 
-## 在电视上回消息（v1.1.0 新增）
+## 在电视上回消息（v1.2.0 新增）
 
 1. 电视上选一条消息，按遥控器**菜单键** → 屏幕底部提示「已请求手机回复：某某」
 2. 手机端 5 秒内会弹出「回复：某某」输入框（手机在锁屏时可能不弹，解锁后再试）

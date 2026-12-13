@@ -1,6 +1,7 @@
 package com.xbfhm.qq2tv;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.graphics.drawable.ColorDrawable;
 import android.media.AudioManager;
 import android.media.ToneGenerator;
@@ -30,7 +31,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-public class MainActivity extends Activity implements MsgServer.Listener {
+public class MainActivity extends Activity implements MsgService.Ui {
 
     private static final String TAG = "QQ2TV";
     private static final int MAX_ITEMS = 300;
@@ -46,11 +47,9 @@ public class MainActivity extends Activity implements MsgServer.Listener {
     private TextView countText;
     private TextView emptyText;
     private MsgAdapter adapter;
-    private MsgServer server;
     private ToneGenerator tone;
 
     private int selected = 0;
-    private volatile long lastSeen = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -69,8 +68,9 @@ public class MainActivity extends Activity implements MsgServer.Listener {
         list.setItemsCanFocus(false);
 
         ipText.setText("本机 " + localIp() + " : " + MsgServer.TCP_PORT);
-        countText.setText("");
-        emptyText.setVisibility(View.VISIBLE);
+
+        MsgStore.get().init(getApplicationContext());
+        reloadFromStore();
 
         try {
             tone = new ToneGenerator(AudioManager.STREAM_NOTIFICATION, 70);
@@ -78,18 +78,16 @@ public class MainActivity extends Activity implements MsgServer.Listener {
             Log.w(TAG, "tone init failed: " + t);
         }
 
-        server = new MsgServer(this);
-        server.start();
+        try {
+            startService(new Intent(this, MsgService.class));
+        } catch (Throwable t) {
+            Log.w(TAG, "start svc: " + t);
+        }
         ui.post(statusTick);
     }
 
     @Override
     protected void onDestroy() {
-        try {
-            if (server != null) server.stop();
-        } catch (Throwable t) {
-            // ignore
-        }
         try {
             if (tone != null) tone.release();
         } catch (Throwable t) {
@@ -97,6 +95,38 @@ public class MainActivity extends Activity implements MsgServer.Listener {
         }
         ui.removeCallbacksAndMessages(null);
         super.onDestroy();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        MsgService.setUi(this);
+        reloadFromStore();
+    }
+
+    @Override
+    protected void onPause() {
+        MsgService.setUi(null);
+        super.onPause();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        reloadFromStore();
+    }
+
+    private void reloadFromStore() {
+        if (adapter == null) return;
+        java.util.List<Message> snap = MsgStore.get().snapshot();
+        data.clear();
+        data.addAll(snap);
+        selected = 0;
+        adapter.notifyDataSetChanged();
+        emptyText.setVisibility(data.isEmpty() ? View.VISIBLE : View.GONE);
+        countText.setText(data.isEmpty() ? "" : ("共 " + data.size() + " 条"));
+        if (!data.isEmpty()) list.setSelection(0);
     }
 
     private final Runnable statusTick = new Runnable() {
@@ -108,7 +138,8 @@ public class MainActivity extends Activity implements MsgServer.Listener {
     };
 
     private void updateStatus() {
-        boolean on = lastSeen > 0 && System.currentTimeMillis() - lastSeen < 90000L;
+        long seen = MsgService.lastSeen;
+        boolean on = seen > 0 && System.currentTimeMillis() - seen < 90000L;
         if (on) {
             statusText.setText("● " + getString(R.string.connected));
             statusText.setTextColor(0xFF35D07F);
@@ -120,18 +151,12 @@ public class MainActivity extends Activity implements MsgServer.Listener {
 
     @Override
     public void onMessage(final Message m) {
-        lastSeen = System.currentTimeMillis();
         ui.post(new Runnable() {
             @Override
             public void run() {
                 addMessage(m);
             }
         });
-    }
-
-    @Override
-    public void onPing(String from) {
-        lastSeen = System.currentTimeMillis();
     }
 
     private void addMessage(Message m) {
@@ -210,9 +235,14 @@ public class MainActivity extends Activity implements MsgServer.Listener {
     }
 
     private void requestReply() {
-        if (data.isEmpty() || server == null) return;
+        if (data.isEmpty()) return;
+        MsgServer s = MsgService.server();
+        if (s == null) {
+            flashFooter("接收服务还没起来，稍等再试");
+            return;
+        }
         Message m = data.get(selected);
-        server.setPending("r" + System.currentTimeMillis(), m.displayTitle(), m.text, m.time);
+        s.setPending("r" + System.currentTimeMillis(), m.displayTitle(), m.text, m.time);
         flashFooter("已请求手机回复：" + m.displayTitle());
     }
 
@@ -232,6 +262,7 @@ public class MainActivity extends Activity implements MsgServer.Listener {
     }
 
     private void clearAll() {
+        MsgStore.get().clear();
         data.clear();
         expanded.clear();
         selected = 0;
