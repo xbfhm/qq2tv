@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
@@ -40,6 +41,18 @@ public class TVComposeActivity extends Activity {
         head.setText("回复：" + title);
         original.setText(text.isEmpty() ? "（对方发来的是一条没有文字的消息）" : text);
         input.requestFocus();
+        input.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    input.requestFocus();
+                    InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+                    if (imm != null) imm.showSoftInput(input, InputMethodManager.SHOW_FORCED);
+                } catch (Throwable t) {
+                    // ignore
+                }
+            }
+        }, 350);
 
         sendBtn.setOnClickListener(new View.OnClickListener() {
             @Override
