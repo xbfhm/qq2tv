@@ -6,8 +6,8 @@
 
 | 端 | APK | 作用 |
 | --- | --- | --- |
-| 电视 | `QQ2TV-TV.apk`（v1.2.0） | 开机打开，占满屏幕显示消息，遥控器操作 |
-| 手机 | `QQ2TV-Phone.apk`（v1.2.0） | 监听 QQ 通知，通过同一 WiFi 推给电视 |
+| 电视 | `QQ2TV-TV.apk`（v1.2.1） | 开机打开，占满屏幕显示消息，遥控器操作 |
+| 手机 | `QQ2TV-Phone.apk`（v1.2.1） | 监听 QQ 通知，通过同一 WiFi 推给电视 |
 
 电视端下载：https://github.com/xbfhm/qq2tv/releases/download/latest/QQ2TV-TV.apk
 手机端下载：https://github.com/xbfhm/qq2tv/releases/download/latest/QQ2TV-Phone.apk
@@ -26,7 +26,7 @@
 3. 点「发送测试消息」，电视上出现一条消息就说明通了
 4. 「转发通知」开关控制是否转发；默认只转发 QQ 和 TIM 的通知
 
-## 后台接收与历史（v1.2.0 新增）
+## 后台接收与历史（v1.2.1 新增）
 
 - 收消息的端口监听移到了常驻服务，**电视端界面关掉也继续收消息**（按返回只是退出界面，服务还在跑）。
 - 界面不在前台时来了新消息，会把消息界面自动拉到前面显示（20 秒内最多弹一次，避免群消息刷屏）。
