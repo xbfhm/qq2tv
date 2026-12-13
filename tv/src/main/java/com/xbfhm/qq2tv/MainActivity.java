@@ -207,7 +207,7 @@ public class MainActivity extends Activity implements MsgService.Ui {
             if (selected >= 0 && selected < data.size()) list.setSelection(selected);
         } else if (k == KeyEvent.KEYCODE_MENU) {
             if (e.getRepeatCount() == 0) {
-                requestReply();
+                openCompose();
             } else {
                 clearAll();
             }
@@ -234,16 +234,27 @@ public class MainActivity extends Activity implements MsgService.Ui {
         list.setSelection(selected);
     }
 
-    private void requestReply() {
+    private void openCompose() {
         if (data.isEmpty()) return;
-        MsgServer s = MsgService.server();
-        if (s == null) {
-            flashFooter("接收服务还没起来，稍等再试");
-            return;
-        }
         Message m = data.get(selected);
-        s.setPending("r" + System.currentTimeMillis(), m.displayTitle(), m.text, m.time);
-        flashFooter("已请求手机回复：" + m.displayTitle());
+        Intent i = new Intent(this, TVComposeActivity.class);
+        i.putExtra("title", m.displayTitle());
+        i.putExtra("text", m.text == null ? "" : m.text);
+        try {
+            startActivity(i);
+        } catch (Throwable t) {
+            flashFooter("打不开输入界面：" + t);
+        }
+    }
+
+    @Override
+    public void onAck(String id) {
+        ui.post(new Runnable() {
+            @Override
+            public void run() {
+                flashFooter("已发送 ✓");
+            }
+        });
     }
 
     private void flashFooter(String text) {

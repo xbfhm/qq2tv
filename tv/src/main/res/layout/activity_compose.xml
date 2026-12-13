@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:orientation="vertical"
+    android:paddingLeft="54dp"
+    android:paddingRight="54dp"
+    android:paddingTop="26dp"
+    android:paddingBottom="18dp">
+
+    <TextView
+        android:id="@+id/composeTitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="@color/white"
+        android:textSize="24sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/composeOriginal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:maxLines="3"
+        android:ellipsize="end"
+        android:textColor="@color/dim"
+        android:textSize="16sp" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="@string/compose_hint"
+        android:textColor="@color/dim"
+        android:textSize="14sp" />
+
+    <EditText
+        android:id="@+id/composeInput"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="8dp"
+        android:layout_weight="1"
+        android:background="@color/sel"
+        android:focusable="true"
+        android:focusableInTouchMode="true"
+        android:gravity="top|start"
+        android:hint="@string/compose_ph"
+        android:inputType="textMultiLine"
+        android:padding="14dp"
+        android:textColor="@color/white"
+        android:textColorHint="#5A6478"
+        android:textSize="20sp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/composeSend"
+            android:layout_width="0dp"
+            android:layout_height="58dp"
+            android:layout_weight="1"
+            android:text="@string/compose_send"
+            android:textSize="18sp" />
+
+        <Button
+            android:id="@+id/composePhone"
+            android:layout_width="0dp"
+            android:layout_height="58dp"
+            android:layout_marginLeft="14dp"
+            android:layout_weight="1.2"
+            android:text="@string/compose_phone"
+            android:textSize="17sp" />
+
+        <Button
+            android:id="@+id/composeCancel"
+            android:layout_width="0dp"
+            android:layout_height="58dp"
+            android:layout_marginLeft="14dp"
+            android:layout_weight="0.8"
+            android:text="@string/compose_cancel"
+            android:textSize="18sp" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/composeStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:textColor="@color/warn"
+        android:textSize="15sp" />
+</LinearLayout>

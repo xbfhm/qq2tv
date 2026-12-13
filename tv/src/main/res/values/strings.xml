@@ -5,5 +5,10 @@
     <string name="waiting">等待手机连接</string>
     <string name="connected">手机已连接</string>
     <string name="empty_hint">还没有消息\n\n在手机上打开「QQ 消息屏 · 手机端」，\n给 QQ 通知授权后，来消息就会出现在这里</string>
-    <string name="footer_hint">遥控器：上下选择 · 左右翻页 · OK 展开全文 · 菜单键请手机回复 · 长按菜单清空 · 返回退出</string>
+    <string name="footer_hint">遥控器：上下选择 · 左右翻页 · OK 展开全文 · 菜单键回复 · 长按菜单清空 · 返回退出</string>
+    <string name="compose_hint">用遥控器在下面输入内容（按 OK 调出电视键盘）</string>
+    <string name="compose_ph">要发送的内容…</string>
+    <string name="compose_send">发送</string>
+    <string name="compose_phone">改用手机输入</string>
+    <string name="compose_cancel">取消</string>
 </resources>

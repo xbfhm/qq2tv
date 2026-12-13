@@ -25,6 +25,8 @@ public class MsgServer {
         void onMessage(Message m);
 
         void onPing(String from);
+
+        void onReplyAck(String id);
     }
 
     private static final String TAG = "QQ2TV";
@@ -36,6 +38,11 @@ public class MsgServer {
     private volatile String pendingTitle = "";
     private volatile String pendingText = "";
     private volatile long pendingTime = 0L;
+
+    private volatile String outId = null;
+    private volatile String outTitle = "";
+    private volatile String outText = "";
+    private volatile long outTime = 0L;
     private final Map<String, Long> seen = new LinkedHashMap<String, Long>();
     private volatile boolean running = false;
     private ServerSocket serverSocket;
@@ -59,6 +66,23 @@ public class MsgServer {
             pendingTitle = "";
             pendingText = "";
             pendingTime = 0L;
+        }
+    }
+
+    /** 电视上编辑好、等手机取走发送的回复 */
+    public void setOutReply(String id, String title, String text, long time) {
+        outId = id;
+        outTitle = title == null ? "" : title;
+        outText = text == null ? "" : text;
+        outTime = time;
+    }
+
+    public void clearOutReply(String id) {
+        if (id == null || id.isEmpty() || id.equals(outId)) {
+            outId = null;
+            outTitle = "";
+            outText = "";
+            outTime = 0L;
         }
     }
 
@@ -200,6 +224,39 @@ public class MsgServer {
                 o.put("time", pendingTime);
                 respond(s, 200, "{\"ok\":true,\"pending\":" + o.toString() + "}");
             }
+            return;
+        }
+
+        if ("GET".equalsIgnoreCase(method) && pathOnly.equals("/outbox")) {
+            String id = outId;
+            if (id == null) {
+                respond(s, 200, "{\"ok\":true,\"reply\":null}");
+            } else {
+                JSONObject o = new JSONObject();
+                o.put("id", id);
+                o.put("title", outTitle);
+                o.put("text", outText);
+                o.put("time", outTime);
+                respond(s, 200, "{\"ok\":true,\"reply\":" + o.toString() + "}");
+            }
+            return;
+        }
+
+        if ("POST".equalsIgnoreCase(method) && pathOnly.equals("/reply_ack")) {
+            String ackId = "";
+            try {
+                JSONObject o = new JSONObject(new String(body, 0, off, StandardCharsets.UTF_8));
+                ackId = o.optString("id", "");
+            } catch (Throwable t) {
+                Log.w(TAG, "reply_ack: " + t);
+            }
+            clearOutReply(ackId);
+            try {
+                listener.onReplyAck(ackId);
+            } catch (Throwable t) {
+                Log.w(TAG, "ack cb: " + t);
+            }
+            respond(s, 200, "{\"ok\":true}");
             return;
         }
 

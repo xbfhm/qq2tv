@@ -36,6 +36,7 @@ public class ForwardService extends Service {
 
     private volatile boolean running = true;
     private volatile String lastPendingId = "";
+    private volatile String lastOutId = "";
     private Thread worker;
 
     @Override
@@ -110,6 +111,7 @@ public class ForwardService extends Service {
             for (int i = 0; i < 7 && running; i++) {
                 try {
                     pollPending(Prefs.ip(this));
+                    pollOutbox(Prefs.ip(this));
                 } catch (Throwable t) {
                     Log.w(TAG, "poll: " + t);
                 }
@@ -136,6 +138,60 @@ public class ForwardService extends Service {
             if (!r.ok) return;
             Outbox.remove(this, o.optString("key", ""));
         }
+    }
+
+    private void pollOutbox(String ip) {
+        if (ip == null || ip.isEmpty()) return;
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL("http://" + ip + ":8787/outbox").openConnection();
+            c.setConnectTimeout(2500);
+            c.setReadTimeout(2500);
+            c.setRequestMethod("GET");
+            if (c.getResponseCode() != 200) return;
+            String body = readAll(c);
+            JSONObject o = new JSONObject(body);
+            JSONObject r = o.optJSONObject("reply");
+            if (r == null) {
+                lastOutId = "";
+                return;
+            }
+            final String id = r.optString("id", "");
+            if (id.isEmpty() || id.equals(lastOutId)) return;
+            lastOutId = id;
+            final String title = r.optString("title", "");
+            final String text = r.optString("text", "");
+            status = "电视发来回复，正在送进 QQ…";
+            note(status);
+            Replier.reply(getApplicationContext(), "com.tencent.mobileqq", title, text, new Replier.Cb() {
+                @Override
+                public void done(boolean ok, String info) {
+                    Log.i(TAG, "tv reply: " + ok + " " + info);
+                    status = "电视回复：" + info;
+                    note(status);
+                    Sender.postReplyAck(ForwardService.this, id);
+                }
+            });
+        } catch (Throwable t) {
+            Log.w(TAG, "outbox: " + t);
+        } finally {
+            if (c != null) {
+                try {
+                    c.disconnect();
+                } catch (Throwable ignore) {
+                    // ignore
+                }
+            }
+        }
+    }
+
+    private String readAll(HttpURLConnection c) throws Exception {
+        java.io.InputStream in = c.getInputStream();
+        java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[1024];
+        int n;
+        while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+        return new String(bos.toByteArray(), StandardCharsets.UTF_8);
     }
 
     private void pollPending(String ip) {

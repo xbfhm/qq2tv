@@ -18,6 +18,8 @@ public class MsgService extends Service implements MsgServer.Listener {
 
     public interface Ui {
         void onMessage(Message m);
+
+        void onAck(String id);
     }
 
     private static final String TAG = "QQ2TV";
@@ -26,6 +28,7 @@ public class MsgService extends Service implements MsgServer.Listener {
     private static final long POPUP_GAP = 20000L;
 
     public static volatile long lastSeen = 0L;
+    public static volatile String lastAck = "";
 
     private static volatile Ui ui;
     private static volatile MsgService inst;
@@ -97,6 +100,19 @@ public class MsgService extends Service implements MsgServer.Listener {
     @Override
     public void onPing(String from) {
         lastSeen = System.currentTimeMillis();
+    }
+
+    @Override
+    public void onReplyAck(String id) {
+        lastAck = System.currentTimeMillis() + "|" + id;
+        Ui u = ui;
+        if (u != null) {
+            try {
+                u.onAck(id);
+            } catch (Throwable t) {
+                Log.w(TAG, "ack ui: " + t);
+            }
+        }
     }
 
     private void popup() {
