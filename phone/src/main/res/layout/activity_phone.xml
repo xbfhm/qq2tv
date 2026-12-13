@@ -78,6 +78,21 @@
             android:layout_marginTop="14dp"
             android:text="@string/test" />
 
+        <Button
+            android:id="@+id/diagBtn"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="@string/diag" />
+
+        <TextView
+            android:id="@+id/diagText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:textIsSelectable="true"
+            android:textSize="11sp" />
+
         <Switch
             android:id="@+id/enableSwitch"
             android:layout_width="match_parent"

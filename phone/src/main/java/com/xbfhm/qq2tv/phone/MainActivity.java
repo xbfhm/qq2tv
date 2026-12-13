@@ -1,11 +1,16 @@
 package com.xbfhm.qq2tv.phone;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.view.View;
-import android.widget.Button;
 import android.widget.EditText;
 import android.widget.Switch;
 import android.widget.TextView;
@@ -19,10 +24,12 @@ public class MainActivity extends Activity {
     private TextView permText;
     private TextView statusText;
     private TextView logText;
+    private TextView diagText;
     private EditText ipEdit;
     private EditText pkgEdit;
     private Switch enableSwitch;
 
+    private final Handler ui = new Handler(Looper.getMainLooper());
     private final SimpleDateFormat hhmmss = new SimpleDateFormat("HH:mm:ss", Locale.getDefault());
 
     @Override
@@ -33,6 +40,7 @@ public class MainActivity extends Activity {
         permText = (TextView) findViewById(R.id.permText);
         statusText = (TextView) findViewById(R.id.statusText);
         logText = (TextView) findViewById(R.id.logText);
+        diagText = (TextView) findViewById(R.id.diagText);
         ipEdit = (EditText) findViewById(R.id.ipEdit);
         pkgEdit = (EditText) findViewById(R.id.pkgEdit);
         enableSwitch = (Switch) findViewById(R.id.enableSwitch);
@@ -85,13 +93,49 @@ public class MainActivity extends Activity {
             }
         });
 
+        findViewById(R.id.diagBtn).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showDiag();
+            }
+        });
+
+        startForwardService();
         refresh();
+        ui.post(tick);
     }
+
+    private final Runnable tick = new Runnable() {
+        @Override
+        public void run() {
+            refresh();
+            ui.postDelayed(this, 3000);
+        }
+    };
 
     @Override
     protected void onResume() {
         super.onResume();
         refresh();
+    }
+
+    @Override
+    protected void onDestroy() {
+        ui.removeCallbacksAndMessages(null);
+        super.onDestroy();
+    }
+
+    private void startForwardService() {
+        try {
+            Intent i = new Intent(this, ForwardService.class);
+            if (Build.VERSION.SDK_INT >= 26) {
+                startForegroundService(i);
+            } else {
+                startService(i);
+            }
+        } catch (Throwable t) {
+            log("启动常驻服务失败：" + t);
+        }
     }
 
     private void saveInputs() {
@@ -127,6 +171,25 @@ public class MainActivity extends Activity {
         }, "qq2tv-discover").start();
     }
 
+    private void showDiag() {
+        String d = NotifListener.lastDiag;
+        if (d == null || d.trim().isEmpty()) {
+            d = getSharedPreferences("qq2tv", MODE_PRIVATE).getString("lastDiag", "");
+        }
+        if (d == null || d.trim().isEmpty()) {
+            diagText.setText("还没捕获到 QQ 通知。\n请让好友给你发一条消息（保证 QQ 有通知弹出），然后再点这个按钮。");
+            return;
+        }
+        diagText.setText(d);
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("qq2tv-diag", d));
+            log("诊断信息已复制到剪贴板，可以直接发给开发者");
+        } catch (Throwable t) {
+            log("复制失败：" + t);
+        }
+    }
+
     private void openListenerSettings() {
         try {
             startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
@@ -155,7 +218,15 @@ public class MainActivity extends Activity {
         permText.setTextColor(ok ? 0xFF1E9E5A : 0xFFC0392B);
 
         String ip = Prefs.ip(this);
-        statusText.setText(ip.isEmpty() ? "电视：未连接（可点「搜索电视」）" : "电视：已记住 " + ip);
+        StringBuilder sb = new StringBuilder();
+        if (ip.isEmpty()) {
+            sb.append("电视：未连接（可点「搜索电视」）");
+        } else {
+            sb.append("电视：").append(ip);
+        }
+        sb.append("\n常驻服务：").append(ForwardService.status);
+        sb.append("\n监听服务：").append(NotifListener.bound ? "运行中" : (ok ? "已授权但未连上（切一下开关或重启手机）" : "未授权"));
+        statusText.setText(sb.toString());
     }
 
     private void log(String s) {

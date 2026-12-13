@@ -50,7 +50,7 @@ public class MainActivity extends Activity implements MsgServer.Listener {
     private ToneGenerator tone;
 
     private int selected = 0;
-    private long lastSeen = 0;
+    private volatile long lastSeen = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {

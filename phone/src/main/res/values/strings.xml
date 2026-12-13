@@ -11,4 +11,5 @@
     <string name="test">发送测试消息</string>
     <string name="sw_hint">转发通知</string>
     <string name="pkg_hint">要转发的应用包名，逗号分隔</string>
+    <string name="diag">查看最近一条 QQ 通知（诊断）</string>
 </resources>

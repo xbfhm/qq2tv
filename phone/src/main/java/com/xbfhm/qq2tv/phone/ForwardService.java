@@ -1,0 +1,161 @@
+package com.xbfhm.qq2tv.phone;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Intent;
+import android.os.Build;
+import android.os.IBinder;
+import android.util.Log;
+
+import java.net.HttpURLConnection;
+import java.net.URL;
+
+/**
+ * 常驻前台服务：每 20 秒给电视发心跳（GET /ping），
+ * 顺便把进程钉住，避免省电模式/系统清理把通知监听杀掉。
+ */
+public class ForwardService extends Service {
+
+    private static final String CH = "qq2tv_fg";
+    private static final int NID = 1001;
+    private static final String TAG = "QQ2TV";
+
+    /** 最近一次心跳结果，供主界面显示 */
+    public static volatile boolean online = false;
+    public static volatile String status = "未启动";
+
+    private volatile boolean running = true;
+    private Thread worker;
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        createChannel();
+        try {
+            startForeground(NID, buildNote("正在连接电视…"));
+        } catch (Throwable t) {
+            Log.w(TAG, "startForeground failed: " + t);
+        }
+        worker = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                loop();
+            }
+        }, "qq2tv-heartbeat");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        return START_STICKY;
+    }
+
+    @Override
+    public void onDestroy() {
+        running = false;
+        super.onDestroy();
+    }
+
+    private void loop() {
+        while (running) {
+            boolean ok = false;
+            String text;
+            try {
+                String ip = Prefs.ip(this);
+                if (ip.isEmpty()) ip = Sender.discover(this, 1500);
+                if (ip != null && !ip.isEmpty()) {
+                    ok = ping(ip);
+                    text = ok ? ("已连接 " + ip) : ("连不上 " + ip + "，重试中");
+                    if (!ok) Prefs.setIp(this, "");
+                } else {
+                    text = "没找到电视，正在搜索";
+                }
+            } catch (Throwable t) {
+                text = "心跳异常：" + t;
+            }
+            online = ok;
+            status = text;
+            try {
+                NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                if (nm != null) nm.notify(NID, buildNote(text));
+            } catch (Throwable ignore) {
+                // ignore
+            }
+            sleep(ok ? 20000 : 8000);
+        }
+    }
+
+    private boolean ping(String ip) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL("http://" + ip + ":8787/ping").openConnection();
+            c.setConnectTimeout(2500);
+            c.setReadTimeout(2500);
+            c.setRequestMethod("GET");
+            int code = c.getResponseCode();
+            return code == 200;
+        } catch (Throwable t) {
+            return false;
+        } finally {
+            if (c != null) {
+                try {
+                    c.disconnect();
+                } catch (Throwable ignore) {
+                    // ignore
+                }
+            }
+        }
+    }
+
+    private void sleep(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (Exception ignore) {
+            // ignore
+        }
+    }
+
+    private void createChannel() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            try {
+                NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                if (nm != null && nm.getNotificationChannel(CH) == null) {
+                    NotificationChannel c = new NotificationChannel(CH, "转发服务", NotificationManager.IMPORTANCE_MIN);
+                    c.setShowBadge(false);
+                    nm.createNotificationChannel(c);
+                }
+            } catch (Throwable t) {
+                Log.w(TAG, "channel: " + t);
+            }
+        }
+    }
+
+    private Notification buildNote(String text) {
+        Intent i = new Intent(this, MainActivity.class);
+        i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
+        PendingIntent pi = PendingIntent.getActivity(this, 0, i, flags);
+        Notification.Builder b;
+        if (Build.VERSION.SDK_INT >= 26) {
+            b = new Notification.Builder(this, CH);
+        } else {
+            b = new Notification.Builder(this);
+        }
+        b.setSmallIcon(R.mipmap.ic_launcher)
+                .setContentTitle("QQ 消息屏")
+                .setContentText(text)
+                .setOngoing(true)
+                .setContentIntent(pi);
+        return b.build();
+    }
+}
