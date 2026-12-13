@@ -101,6 +101,11 @@ public class ForwardService extends Service {
                 sleep(5000);
                 continue;
             }
+            try {
+                flushOutbox(Prefs.ip(this));
+            } catch (Throwable t) {
+                Log.w(TAG, "flush: " + t);
+            }
             // 在线时每 3 秒拉一次「待回复」请求，21 秒后再 ping 一次
             for (int i = 0; i < 7 && running; i++) {
                 try {
@@ -119,6 +124,17 @@ public class ForwardService extends Service {
             if (nm != null) nm.notify(NID, buildNote(text));
         } catch (Throwable ignore) {
             // ignore
+        }
+    }
+
+    private void flushOutbox(String ip) {
+        if (ip == null || ip.isEmpty()) return;
+        java.util.List<JSONObject> items = Outbox.all(this);
+        for (JSONObject o : items) {
+            if (!running) return;
+            Sender.Result r = Sender.post(ip, o);
+            if (!r.ok) return;
+            Outbox.remove(this, o.optString("key", ""));
         }
     }
 

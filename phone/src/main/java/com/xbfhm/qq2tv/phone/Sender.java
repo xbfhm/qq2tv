@@ -22,7 +22,7 @@ public final class Sender {
         void done(boolean ok, String info);
     }
 
-    private static final class Result {
+    static final class Result {
         boolean ok;
         String info;
 
@@ -45,15 +45,16 @@ public final class Sender {
             @Override
             public void run() {
                 String lastErr = "未知错误";
+                JSONObject o = build(pkg, app, title, text, key);
                 for (int attempt = 0; attempt < 2; attempt++) {
                     String ip = Prefs.ip(appCtx);
                     if (ip.isEmpty()) ip = discover(appCtx, 1600);
                     if (ip == null || ip.isEmpty()) {
-                        lastErr = "没找到电视：确认电视端 App 正在运行、手机和电视连同一个 WiFi";
+                        lastErr = "没找到电视（消息已存队列，电视开机会补发）";
                         sleep(600);
                         continue;
                     }
-                    Result r = post(ip, pkg, app, title, text, key);
+                    Result r = post(ip, o);
                     if (r.ok) {
                         cb2(cb, true, r.info);
                         return;
@@ -62,6 +63,8 @@ public final class Sender {
                     Prefs.setIp(appCtx, "");
                     sleep(700);
                 }
+                Outbox.add(appCtx, o);
+                lastErr = lastErr + "（已存入待发送队列，电视恢复后自动补发）";
                 cb2(cb, false, lastErr);
             }
         }, "qq2tv-send").start();
@@ -75,15 +78,23 @@ public final class Sender {
         }
     }
 
-    private static Result post(String ip, String pkg, String app, String title, String text, String key) {
+    public static JSONObject build(String pkg, String app, String title, String text, String key) {
+        JSONObject o = new JSONObject();
         try {
-            JSONObject o = new JSONObject();
             o.put("pkg", pkg == null ? "" : pkg);
             o.put("app", app == null ? "" : app);
             o.put("title", title == null ? "" : title);
             o.put("text", text == null ? "" : text);
             o.put("time", System.currentTimeMillis());
             o.put("key", key == null ? "" : key);
+        } catch (Throwable t) {
+            // ignore
+        }
+        return o;
+    }
+
+    static Result post(String ip, JSONObject o) {
+        try {
             byte[] body = o.toString().getBytes(StandardCharsets.UTF_8);
 
             HttpURLConnection c = (HttpURLConnection) new URL("http://" + ip + ":8787/msg").openConnection();
