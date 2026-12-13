@@ -181,7 +181,11 @@ public class MainActivity extends Activity implements MsgServer.Listener {
             adapter.notifyDataSetChanged();
             if (selected >= 0 && selected < data.size()) list.setSelection(selected);
         } else if (k == KeyEvent.KEYCODE_MENU) {
-            clearAll();
+            if (e.getRepeatCount() == 0) {
+                requestReply();
+            } else {
+                clearAll();
+            }
         }
         return true;
     }
@@ -203,6 +207,28 @@ public class MainActivity extends Activity implements MsgServer.Listener {
         if (selected > n - 1) selected = n - 1;
         adapter.notifyDataSetChanged();
         list.setSelection(selected);
+    }
+
+    private void requestReply() {
+        if (data.isEmpty() || server == null) return;
+        Message m = data.get(selected);
+        server.setPending("r" + System.currentTimeMillis(), m.displayTitle(), m.text, m.time);
+        flashFooter("已请求手机回复：" + m.displayTitle());
+    }
+
+    private void flashFooter(String text) {
+        final TextView footer = (TextView) findViewById(R.id.footerText);
+        if (footer == null) return;
+        final CharSequence old = footer.getText();
+        footer.setText(text);
+        footer.setTextColor(0xFF35D07F);
+        ui.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                footer.setText(old);
+                footer.setTextColor(0xFF7A8496);
+            }
+        }, 4000);
     }
 
     private void clearAll() {

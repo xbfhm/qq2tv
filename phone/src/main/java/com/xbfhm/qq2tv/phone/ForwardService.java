@@ -10,8 +10,15 @@ import android.os.Build;
 import android.os.IBinder;
 import android.util.Log;
 
+import android.content.Intent;
+
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 
 /**
  * 常驻前台服务：每 20 秒给电视发心跳（GET /ping），
@@ -28,6 +35,7 @@ public class ForwardService extends Service {
     public static volatile String status = "未启动";
 
     private volatile boolean running = true;
+    private volatile String lastPendingId = "";
     private Thread worker;
 
     @Override
@@ -84,6 +92,13 @@ public class ForwardService extends Service {
             }
             online = ok;
             status = text;
+            if (ok) {
+                try {
+                    pollPending(Prefs.ip(this));
+                } catch (Throwable t) {
+                    Log.w(TAG, "poll: " + t);
+                }
+            }
             try {
                 NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
                 if (nm != null) nm.notify(NID, buildNote(text));
@@ -91,6 +106,56 @@ public class ForwardService extends Service {
                 // ignore
             }
             sleep(ok ? 20000 : 8000);
+        }
+    }
+
+    private void pollPending(String ip) {
+        if (ip == null || ip.isEmpty()) return;
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL("http://" + ip + ":8787/pending").openConnection();
+            c.setConnectTimeout(2500);
+            c.setReadTimeout(2500);
+            c.setRequestMethod("GET");
+            if (c.getResponseCode() != 200) return;
+            InputStream in = c.getInputStream();
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            byte[] buf = new byte[1024];
+            int n;
+            while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+            JSONObject o = new JSONObject(new String(bos.toByteArray(), StandardCharsets.UTF_8));
+            JSONObject p = o.optJSONObject("pending");
+            if (p == null) {
+                lastPendingId = "";
+                return;
+            }
+            String id = p.optString("id", "");
+            if (id.isEmpty() || id.equals(lastPendingId)) return;
+            lastPendingId = id;
+            openReply(id, p.optString("title", ""), p.optString("text", ""));
+        } catch (Throwable t) {
+            Log.w(TAG, "pending: " + t);
+        } finally {
+            if (c != null) {
+                try {
+                    c.disconnect();
+                } catch (Throwable ignore) {
+                    // ignore
+                }
+            }
+        }
+    }
+
+    private void openReply(String id, String title, String text) {
+        try {
+            Intent i = new Intent(this, ReplyActivity.class);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            i.putExtra("id", id);
+            i.putExtra("title", title);
+            i.putExtra("text", text);
+            startActivity(i);
+        } catch (Throwable t) {
+            Log.w(TAG, "openReply: " + t);
         }
     }
 

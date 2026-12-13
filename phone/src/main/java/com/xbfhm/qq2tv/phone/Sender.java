@@ -117,6 +117,48 @@ public final class Sender {
         }
     }
 
+    /** 通知电视：这条回复请求已经处理完 */
+    public static void postReplyDone(final Context ctx, final String id) {
+        if (id == null || id.isEmpty()) return;
+        final Context appCtx = ctx.getApplicationContext() == null ? ctx : ctx.getApplicationContext();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                String ip = Prefs.ip(appCtx);
+                if (ip.isEmpty()) ip = discover(appCtx, 1200);
+                if (ip == null || ip.isEmpty()) return;
+                HttpURLConnection c = null;
+                try {
+                    JSONObject o = new JSONObject();
+                    o.put("id", id);
+                    byte[] body = o.toString().getBytes(StandardCharsets.UTF_8);
+                    c = (HttpURLConnection) new URL("http://" + ip + ":8787/reply_done").openConnection();
+                    c.setConnectTimeout(3000);
+                    c.setReadTimeout(3000);
+                    c.setRequestMethod("POST");
+                    c.setDoOutput(true);
+                    c.setFixedLengthStreamingMode(body.length);
+                    c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                    OutputStream os = c.getOutputStream();
+                    os.write(body);
+                    os.flush();
+                    os.close();
+                    c.getResponseCode();
+                } catch (Throwable t) {
+                    Log.w("QQ2TV", "reply_done: " + t);
+                } finally {
+                    if (c != null) {
+                        try {
+                            c.disconnect();
+                        } catch (Throwable ignore) {
+                            // ignore
+                        }
+                    }
+                }
+            }
+        }, "qq2tv-replydone").start();
+    }
+
     public static String discover(Context ctx, int timeoutMs) {
         Context appCtx = ctx.getApplicationContext() == null ? ctx : ctx.getApplicationContext();
         DatagramSocket s = null;

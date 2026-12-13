@@ -93,6 +93,13 @@
             android:textIsSelectable="true"
             android:textSize="11sp" />
 
+        <Button
+            android:id="@+id/accBtn"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="@string/acc_open" />
+
         <Switch
             android:id="@+id/enableSwitch"
             android:layout_width="match_parent"

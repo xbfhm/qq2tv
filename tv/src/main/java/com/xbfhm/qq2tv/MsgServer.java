@@ -32,6 +32,10 @@ public class MsgServer {
     public static final int UDP_PORT = 8789;
 
     private final Listener listener;
+    private volatile String pendingId = null;
+    private volatile String pendingTitle = "";
+    private volatile String pendingText = "";
+    private volatile long pendingTime = 0L;
     private final Map<String, Long> seen = new LinkedHashMap<String, Long>();
     private volatile boolean running = false;
     private ServerSocket serverSocket;
@@ -39,6 +43,23 @@ public class MsgServer {
 
     public MsgServer(Listener l) {
         this.listener = l;
+    }
+
+    /** 电视端请求手机回复某条消息 */
+    public void setPending(String id, String title, String text, long time) {
+        pendingId = id;
+        pendingTitle = title == null ? "" : title;
+        pendingText = text == null ? "" : text;
+        pendingTime = time;
+    }
+
+    public void clearPending(String id) {
+        if (id == null || id.isEmpty() || id.equals(pendingId)) {
+            pendingId = null;
+            pendingTitle = "";
+            pendingText = "";
+            pendingTime = 0L;
+        }
     }
 
     public void start() {
@@ -150,6 +171,32 @@ public class MsgServer {
         if ("GET".equalsIgnoreCase(method) && pathOnly.equals("/ping")) {
             listener.onPing(s.getInetAddress() == null ? "" : s.getInetAddress().getHostAddress());
             respond(s, 200, "{\"ok\":true,\"name\":\"QQ2TV\"}");
+            return;
+        }
+
+        if ("GET".equalsIgnoreCase(method) && pathOnly.equals("/pending")) {
+            String id = pendingId;
+            if (id == null) {
+                respond(s, 200, "{\"ok\":true,\"pending\":null}");
+            } else {
+                JSONObject o = new JSONObject();
+                o.put("id", id);
+                o.put("title", pendingTitle);
+                o.put("text", pendingText);
+                o.put("time", pendingTime);
+                respond(s, 200, "{\"ok\":true,\"pending\":" + o.toString() + "}");
+            }
+            return;
+        }
+
+        if ("POST".equalsIgnoreCase(method) && pathOnly.equals("/reply_done")) {
+            try {
+                JSONObject o = new JSONObject(new String(body, 0, off, StandardCharsets.UTF_8));
+                clearPending(o.optString("id", ""));
+            } catch (Throwable t) {
+                Log.w(TAG, "reply_done: " + t);
+            }
+            respond(s, 200, "{\"ok\":true}");
             return;
         }
 

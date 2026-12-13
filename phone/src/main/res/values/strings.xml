@@ -12,4 +12,9 @@
     <string name="sw_hint">转发通知</string>
     <string name="pkg_hint">要转发的应用包名，逗号分隔</string>
     <string name="diag">查看最近一条 QQ 通知（诊断）</string>
+    <string name="reply_hint">输入要发送的内容</string>
+    <string name="reply_send">发送</string>
+    <string name="reply_cancel">取消</string>
+    <string name="acc_desc">用于在通知不支持直接回复时，自动在 QQ 里填好文字并点发送。只有你主动点「发送」时才会动作。</string>
+    <string name="acc_open">打开无障碍设置（实验：自动发送）</string>
 </resources>

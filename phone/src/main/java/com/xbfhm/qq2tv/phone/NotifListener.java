@@ -22,6 +22,11 @@ public class NotifListener extends NotificationListenerService {
     /** 监听服务是否还被系统绑着 */
     public static volatile boolean bound = false;
 
+    /** 最近收到的通知原文，供回复时取用（key = 包名|标题） */
+    private static final java.util.LinkedHashMap<String, StatusBarNotification> recent =
+            new java.util.LinkedHashMap<String, StatusBarNotification>();
+    private static final int RECENT_MAX = 30;
+
     private static String lastKey = "";
     private static long lastTime = 0L;
 
@@ -71,6 +76,8 @@ public class NotifListener extends NotificationListenerService {
             }
             if (title.isEmpty() && text.isEmpty()) return;
 
+            remember(pkg, title, sbn);
+
             String app = label(pkg);
             String key = pkg + "|" + title + "|" + text;
             long now = System.currentTimeMillis();
@@ -82,6 +89,33 @@ public class NotifListener extends NotificationListenerService {
         } catch (Throwable t) {
             Log.w(TAG, "notif: " + t);
         }
+    }
+
+    private static void remember(String pkg, String title, StatusBarNotification sbn) {
+        synchronized (recent) {
+            String k = pkg + "|" + (title == null ? "" : title);
+            recent.remove(k);
+            recent.put(k, sbn);
+            java.util.Iterator<String> it = recent.keySet().iterator();
+            while (recent.size() > RECENT_MAX && it.hasNext()) {
+                it.next();
+                it.remove();
+            }
+        }
+    }
+
+    public static StatusBarNotification findRecent(String pkg, String title) {
+        String p = pkg == null ? "" : pkg;
+        String t = title == null ? "" : title.trim();
+        synchronized (recent) {
+            StatusBarNotification s = recent.get(p + "|" + t);
+            if (s != null) return s;
+            for (java.util.Map.Entry<String, StatusBarNotification> en : recent.entrySet()) {
+                String k = en.getKey();
+                if (k.startsWith(p + "|") && !t.isEmpty() && k.contains(t)) return en.getValue();
+            }
+        }
+        return null;
     }
 
     private void saveDiag(String pkg, Notification n) {
