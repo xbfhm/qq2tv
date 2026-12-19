@@ -45,9 +45,11 @@ public class MainActivity extends Activity implements MsgService.Ui {
         String key, type, peer, name, lastText, lastSender;
         long lastTime;
         int unread;
+        boolean pinned;
     }
 
     private final Map<String, Session> map = new LinkedHashMap<String, Session>();
+    private final Map<String, Session> serverSess = new HashMap<String, Session>();
     private final List<Session> sessions = new ArrayList<Session>();
     private final Map<String, Integer> unread = new HashMap<String, Integer>();
     private static final Set<String> READ_KEYS = new HashSet<String>();
@@ -113,6 +115,7 @@ public class MainActivity extends Activity implements MsgService.Ui {
             statusText.setTextColor(0xFFFFB020);
         }
         rebuildSessions();
+        fetchServerSessions();
     }
 
     @Override
@@ -258,8 +261,66 @@ public class MainActivity extends Activity implements MsgService.Ui {
         return false;
     }
 
+    private void fetchServerSessions() {
+        if (!Net.isServerMode(this)) return;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    String resp = Net.get(MainActivity.this, "/tv/sessions");
+                    JSONObject o = new JSONObject(resp);
+                    JSONArray arr = o.optJSONArray("sessions");
+                    if (arr == null) return;
+                    Map<String, Session> ns = new HashMap<String, Session>();
+                    for (int i = 0; i < arr.length(); i++) {
+                        JSONObject x = arr.optJSONObject(i);
+                        if (x == null) continue;
+                        String type = x.optString("type", "");
+                        String peer = x.optString("peer", "");
+                        if (type.isEmpty() || peer.isEmpty()) continue;
+                        Session s = new Session();
+                        s.key = type + ":" + peer;
+                        s.type = type;
+                        s.peer = peer;
+                        s.name = x.optString("name", peer);
+                        s.lastText = x.optString("last_text", "");
+                        s.lastSender = x.optString("last_sender", "");
+                        s.lastTime = x.optLong("last_time", 0) * 1000L;
+                        ns.put(s.key, s);
+                    }
+                    synchronized (serverSess) {
+                        serverSess.clear();
+                        serverSess.putAll(ns);
+                    }
+                    ui.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            rebuildSessions();
+                        }
+                    });
+                } catch (Throwable t) {
+                    // ignore
+                }
+            }
+        }, "qq2tv-sessions").start();
+    }
+
     private void rebuildSessions() {
         map.clear();
+        synchronized (serverSess) {
+            for (Map.Entry<String, Session> e : serverSess.entrySet()) {
+                Session s = new Session();
+                Session o = e.getValue();
+                s.key = o.key;
+                s.type = o.type;
+                s.peer = o.peer;
+                s.name = o.name;
+                s.lastText = o.lastText;
+                s.lastSender = o.lastSender;
+                s.lastTime = o.lastTime;
+                map.put(s.key, s);
+            }
+        }
         List<Message> snap = MsgStore.get().snapshot();
         for (Message m : snap) {
             if (m.peerType == null || m.peerType.isEmpty() || m.peerId == null || m.peerId.isEmpty()) continue;
@@ -274,17 +335,27 @@ public class MainActivity extends Activity implements MsgService.Ui {
                 s.lastText = m.text;
                 s.lastSender = m.senderName;
                 s.lastTime = m.time;
-                Integer u = unread.get(key);
-                s.unread = u == null ? 0 : u;
                 map.put(key, s);
+            } else if (m.time > s.lastTime) {
+                s.lastText = m.text;
+                s.lastSender = m.senderName;
+                s.lastTime = m.time;
+                if (m.peerName != null && !m.peerName.isEmpty()) s.name = m.peerName;
             }
+        }
+        java.util.Set<String> pins = Prefs.pinned(this);
+        for (Session s : map.values()) {
+            Integer u = unread.get(s.key);
+            s.unread = u == null ? 0 : u;
+            s.pinned = pins.contains(s.key);
         }
         sessions.clear();
         sessions.addAll(map.values());
-        // 按最后时间倒序
+        // 置顶优先，其次按最后时间倒序
         java.util.Collections.sort(sessions, new java.util.Comparator<Session>() {
             @Override
             public int compare(Session a, Session b) {
+                if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
                 return Long.compare(b.lastTime, a.lastTime);
             }
         });
@@ -295,10 +366,13 @@ public class MainActivity extends Activity implements MsgService.Ui {
         if (!sessions.isEmpty()) list.setSelection(selected);
     }
 
+    private int sessTick = 0;
+
     private final Runnable statusTick = new Runnable() {
         @Override
         public void run() {
             updateStatus();
+            if (++sessTick % 15 == 0) fetchServerSessions();
             ui.postDelayed(this, 2000);
         }
     };
@@ -349,12 +423,13 @@ public class MainActivity extends Activity implements MsgService.Ui {
         }
     }
 
-    private void openQzone() {
-        try {
-            startActivity(new Intent(this, QzoneActivity.class));
-        } catch (Throwable t) {
-            // ignore
-        }
+    private void togglePin() {
+        if (sessions.isEmpty()) return;
+        Session s = sessions.get(selected);
+        java.util.Set<String> pins = Prefs.pinned(this);
+        if (pins.contains(s.key)) pins.remove(s.key); else pins.add(s.key);
+        Prefs.setPinned(this, pins);
+        rebuildSessions();
     }
 
     @Override
@@ -369,11 +444,15 @@ public class MainActivity extends Activity implements MsgService.Ui {
         }
         boolean okKey = (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER || k == KeyEvent.KEYCODE_NUMPAD_ENTER);
         if (okKey && e.getRepeatCount() > 0) {
-            openSettings();
+            togglePin();
             return true;
         }
         if (k == KeyEvent.KEYCODE_MENU) {
-            openQzone();
+            try {
+                startActivity(new Intent(this, HubActivity.class));
+            } catch (Throwable t) {
+                // ignore
+            }
             return true;
         }
         if (sessions.isEmpty()) return true;
@@ -460,7 +539,7 @@ public class MainActivity extends Activity implements MsgService.Ui {
             TextView time = (TextView) v.findViewById(R.id.timeText);
             TextView badge = (TextView) v.findViewById(R.id.badgeText);
 
-            name.setText(s.name);
+            name.setText(s.pinned ? "📌 " + s.name : s.name);
             String lt = s.lastText == null ? "" : s.lastText.replace("\n", " ");
             if ("group".equals(s.type) && s.lastSender != null && !s.lastSender.isEmpty()) {
                 lt = s.lastSender + "：" + lt;

@@ -39,6 +39,7 @@ public class QzoneActivity extends Activity {
     private FeedAdapter adapter;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private int selected = 0;
+    private String kind = "home";
     private final SimpleDateFormat fmt = new SimpleDateFormat("MM-dd HH:mm", Locale.getDefault());
 
     @Override
@@ -55,11 +56,13 @@ public class QzoneActivity extends Activity {
 
     private void load() {
         status.setText("加载中…");
+        TextView title = (TextView) findViewById(R.id.qzTitle);
+        if (title != null) title.setText("mine".equals(kind) ? "我的动态" : "好友动态");
         new Thread(new Runnable() {
             @Override
             public void run() {
                 try {
-                    String resp = Net.get(QzoneActivity.this, "/tv/qzone");
+                    String resp = Net.get(QzoneActivity.this, "/tv/qzone?kind=" + kind);
                     JSONObject o = new JSONObject(resp);
                     JSONArray arr = o.optJSONArray("feeds");
                     final List<Feed> out = new ArrayList<Feed>();
@@ -94,7 +97,7 @@ public class QzoneActivity extends Activity {
                             feeds.clear();
                             feeds.addAll(out);
                             adapter.notifyDataSetChanged();
-                            status.setText(feeds.isEmpty() ? "暂时没有动态" : ("加载 " + feeds.size() + " 条动态 · 上下来回看 · 菜单键刷新"));
+                            status.setText(feeds.isEmpty() ? "暂时没有动态" : ("加载 " + feeds.size() + " 条动态 · 左右键切换 我的/好友 · 菜单键刷新"));
                         }
                     });
                 } catch (Throwable t) {
@@ -119,6 +122,12 @@ public class QzoneActivity extends Activity {
             return true;
         }
         if (k == KeyEvent.KEYCODE_MENU) {
+            load();
+            return true;
+        }
+        if (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT) {
+            kind = "home".equals(kind) ? "mine" : "home";
+            selected = 0;
             load();
             return true;
         }

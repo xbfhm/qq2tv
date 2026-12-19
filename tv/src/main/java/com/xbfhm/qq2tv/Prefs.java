@@ -30,6 +30,25 @@ public final class Prefs {
         sp(c).edit().putString("token", v == null ? "" : v.trim()).apply();
     }
 
+    public static java.util.Set<String> pinned(Context c) {
+        java.util.Set<String> set = new java.util.HashSet<String>();
+        String v = sp(c).getString("pinned", "");
+        for (String x : v.split(",")) {
+            String t = x.trim();
+            if (!t.isEmpty()) set.add(t);
+        }
+        return set;
+    }
+
+    public static void setPinned(Context c, java.util.Set<String> set) {
+        StringBuilder sb = new StringBuilder();
+        for (String x : set) {
+            if (sb.length() > 0) sb.append(",");
+            sb.append(x);
+        }
+        sp(c).edit().putString("pinned", sb.toString()).apply();
+    }
+
     public static long lastSeq(Context c) {
         return sp(c).getLong("lastSeq", 0L);
     }
