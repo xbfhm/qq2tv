@@ -26,7 +26,8 @@ public class AccountActivity extends Activity {
     private volatile boolean running = true;
     private volatile boolean loggedIn = false;
     private volatile boolean loadingQr = false;
-    private long lastQr = 0;
+    private volatile long nextQrTry = 0;
+    private volatile long lastRefreshReq = 0;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -122,8 +123,8 @@ public class AccountActivity extends Activity {
         sub.setText("");
         avatar.setVisibility(View.GONE);
         qr.setVisibility(View.VISIBLE);
-        hint.setText("用手机 QQ 扫上面的二维码登录（页面每 15 秒自动刷新）");
-        if (!loadingQr && System.currentTimeMillis() - lastQr > 12000) {
+        hint.setText("用手机 QQ 扫上面的二维码登录（过期会自动刷新）");
+        if (!loadingQr && System.currentTimeMillis() >= nextQrTry) {
             loadQr();
         }
     }
@@ -140,8 +141,8 @@ public class AccountActivity extends Activity {
                 ui.post(new Runnable() {
                     @Override
                     public void run() {
-                        lastQr = 0;
-                        if (!loggedIn) loadQr();
+                        nextQrTry = System.currentTimeMillis() + 16000;
+                        hint.setText("正在刷新二维码，请稍等…");
                     }
                 });
             }
@@ -150,25 +151,57 @@ public class AccountActivity extends Activity {
 
     private void loadQr() {
         loadingQr = true;
-        lastQr = System.currentTimeMillis();
+        nextQrTry = System.currentTimeMillis() + 12000;
         new Thread(new Runnable() {
             @Override
             public void run() {
+                boolean ok = false;
                 try {
-                    byte[] data = Net.getBytesUrl(Net.url(AccountActivity.this, "/tv/login/qr"), 25000);
+                    byte[] data = Net.getBytesUrl(Net.url(AccountActivity.this, "/tv/login/qr"), 30000);
                     final Bitmap b = BitmapFactory.decodeByteArray(data, 0, data.length);
+                    if (b != null) {
+                        ok = true;
+                        ui.post(new Runnable() {
+                            @Override
+                            public void run() {
+                                qr.setImageBitmap(b);
+                                hint.setText("用手机 QQ 扫上面的二维码登录（过期会自动刷新）");
+                            }
+                        });
+                    }
+                } catch (Throwable t) {
+                    // 没找到二维码（过期或 QQ 刚重启）
+                }
+                if (!ok) {
                     ui.post(new Runnable() {
                         @Override
                         public void run() {
-                            if (b != null) qr.setImageBitmap(b);
+                            hint.setText("二维码已过期，正在刷新…");
                         }
                     });
-                } catch (Throwable t) {
-                    // ignore
+                    requestRefresh();
+                    nextQrTry = System.currentTimeMillis() + 6000;
                 }
                 loadingQr = false;
             }
         }, "qq2tv-login-qr").start();
+    }
+
+    private void requestRefresh() {
+        long now = System.currentTimeMillis();
+        if (now - lastRefreshReq < 25000) return;
+        lastRefreshReq = now;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Net.get(AccountActivity.this, "/tv/login/refresh", 8000);
+                } catch (Throwable t) {
+                    // ignore
+                }
+                nextQrTry = System.currentTimeMillis() + 18000;
+            }
+        }, "qq2tv-login-refresh2").start();
     }
 
     @Override
