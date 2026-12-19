@@ -15,6 +15,7 @@ import android.widget.TextView;
 public class HubActivity extends Activity {
 
     private final String[] items = new String[]{
+            "我的 QQ（登录 / 资料）",
             "联系人（好友 & 群）",
             "好友动态（QQ 空间）",
             "检查更新（当前 " + Updater.currentVersion(this) + "）",
@@ -77,9 +78,10 @@ public class HubActivity extends Activity {
             return true;
         }
         if (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER) {
-            if (selected == 0) startActivity(new Intent(this, ContactsActivity.class));
-            else if (selected == 1) startActivity(new Intent(this, QzoneActivity.class));
-            else if (selected == 2) Updater.checkAndPrompt(this, true);
+            if (selected == 0) startActivity(new Intent(this, AccountActivity.class));
+            else if (selected == 1) startActivity(new Intent(this, ContactsActivity.class));
+            else if (selected == 2) startActivity(new Intent(this, QzoneActivity.class));
+            else if (selected == 3) Updater.checkAndPrompt(this, true);
             else startActivity(new Intent(this, SettingsActivity.class));
             return true;
         }

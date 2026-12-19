@@ -78,7 +78,7 @@ public final class ImgLoader {
         String path = "/tv/img?u=" + android.net.Uri.encode(rawUrl == null ? "" : rawUrl);
         if (fileId != null && !fileId.isEmpty()) path += "&f=" + android.net.Uri.encode(fileId);
         String u = Net.url(ctx, path);
-        load(ctx, "img:" + rawUrl + "|" + fileId, u, maxSide, cb);
+        load(ctx, "img:" + rawUrl + "|" + fileId + "#" + maxSide, u, maxSide, cb);
     }
 
     public static void loadAvatar(final Context ctx, final String uin, final Cb cb) {
@@ -87,6 +87,6 @@ public final class ImgLoader {
             return;
         }
         String u = Net.url(ctx, "/tv/avatar?uin=" + uin);
-        load(ctx, "av:" + uin, u, 120, cb);
+        load(ctx, "av:" + uin + "#" + 120, u, 120, cb);
     }
 }

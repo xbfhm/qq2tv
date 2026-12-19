@@ -28,9 +28,10 @@ import java.util.Locale;
 public class QzoneActivity extends Activity {
 
     private static class Feed {
-        String uin, nick, content, images;
+        String tid, uin, nick, content, images;
         long time;
         int like, comments;
+        boolean liked;
     }
 
     private final List<Feed> feeds = new ArrayList<Feed>();
@@ -71,6 +72,7 @@ public class QzoneActivity extends Activity {
                             JSONObject x = arr.optJSONObject(i);
                             if (x == null) continue;
                             Feed f = new Feed();
+                            f.tid = x.optString("tid", "");
                             f.uin = x.optString("uin", "");
                             f.nick = x.optString("nick", "");
                             f.content = x.optString("content", "");
@@ -97,7 +99,7 @@ public class QzoneActivity extends Activity {
                             feeds.clear();
                             feeds.addAll(out);
                             adapter.notifyDataSetChanged();
-                            status.setText(feeds.isEmpty() ? "暂时没有动态" : ("加载 " + feeds.size() + " 条动态 · 左右键切换 我的/好友 · 菜单键刷新"));
+                            status.setText(feeds.isEmpty() ? "暂时没有动态" : ("加载 " + feeds.size() + " 条动态 · 菜单键操作(赞/评论/刷新) · 左右键切换"));
                         }
                     });
                 } catch (Throwable t) {
@@ -122,7 +124,11 @@ public class QzoneActivity extends Activity {
             return true;
         }
         if (k == KeyEvent.KEYCODE_MENU) {
-            load();
+            if (feeds.isEmpty()) {
+                load();
+            } else {
+                showActions(feeds.get(selected));
+            }
             return true;
         }
         if (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT) {
@@ -137,6 +143,10 @@ public class QzoneActivity extends Activity {
         } else if (k == KeyEvent.KEYCODE_DPAD_UP) {
             move(-1);
         } else if (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER) {
+            if (e.getRepeatCount() > 0) {
+                toggleLike(feeds.get(selected));
+                return true;
+            }
             Feed f = feeds.get(selected);
             if (f.images != null && !f.images.isEmpty()) {
                 Intent i = new Intent(this, ImageViewActivity.class);
@@ -145,6 +155,133 @@ public class QzoneActivity extends Activity {
             }
         }
         return true;
+    }
+
+    private void showActions(final Feed f) {
+        final java.util.List<String> acts = new java.util.ArrayList<String>();
+        if (f.images != null && !f.images.isEmpty()) acts.add("看大图");
+        acts.add(f.liked ? "取消赞" : "点赞");
+        acts.add("评论");
+        acts.add("刷新列表");
+        acts.add("切换 好友/我的");
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(f.nick)
+                .setItems(acts.toArray(new String[0]), new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface d, int which) {
+                        String a = acts.get(which);
+                        if (a.equals("看大图")) {
+                            Intent i = new Intent(QzoneActivity.this, ImageViewActivity.class);
+                            i.putExtra("images", f.images);
+                            startActivity(i);
+                        } else if (a.startsWith("点赞") || a.startsWith("取消赞")) {
+                            toggleLike(f);
+                        } else if (a.equals("评论")) {
+                            showCommentDialog(f);
+                        } else if (a.equals("刷新列表")) {
+                            load();
+                        } else {
+                            kind = "friend".equals(kind) ? "mine" : "friend";
+                            selected = 0;
+                            load();
+                        }
+                    }
+                })
+                .show();
+    }
+
+    private void toggleLike(final Feed f) {
+        if (f.tid == null || f.tid.isEmpty() || f.uin == null || f.uin.isEmpty()) {
+            android.widget.Toast.makeText(this, "这条动态不支持点赞（缺少 tid）", android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final boolean enable = !f.liked;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                boolean ok = false;
+                String err = null;
+                try {
+                    JSONObject o = new JSONObject();
+                    o.put("tid", f.tid);
+                    o.put("uin", f.uin);
+                    o.put("enable", enable);
+                    String resp = Net.postJson(QzoneActivity.this, "/tv/qzone/like", o);
+                    JSONObject r = new JSONObject(resp);
+                    ok = r.optBoolean("ok", false);
+                    if (!ok) err = r.optString("err", "失败");
+                } catch (Throwable t) {
+                    err = t.toString();
+                }
+                final boolean fok = ok;
+                final String ferr = err;
+                ui.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (fok) {
+                            f.liked = enable;
+                            f.like = Math.max(0, f.like + (enable ? 1 : -1));
+                            adapter.notifyDataSetChanged();
+                            android.widget.Toast.makeText(QzoneActivity.this, enable ? "已点赞" : "已取消赞", android.widget.Toast.LENGTH_SHORT).show();
+                        } else {
+                            android.widget.Toast.makeText(QzoneActivity.this, "点赞失败：" + ferr, android.widget.Toast.LENGTH_LONG).show();
+                        }
+                    }
+                });
+            }
+        }, "qq2tv-qz-like").start();
+    }
+
+    private void showCommentDialog(final Feed f) {
+        final android.widget.EditText et = new android.widget.EditText(this);
+        et.setHint("输入评论内容");
+        et.setSingleLine(false);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("评论 " + f.nick)
+                .setView(et)
+                .setPositiveButton("发送", new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        postComment(f, et.getText() == null ? "" : et.getText().toString().trim());
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void postComment(final Feed f, final String text) {
+        if (text.isEmpty()) return;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                boolean ok = false;
+                String err = null;
+                try {
+                    JSONObject o = new JSONObject();
+                    o.put("tid", f.tid);
+                    o.put("uin", f.uin);
+                    o.put("text", text);
+                    String resp = Net.postJson(QzoneActivity.this, "/tv/qzone/comment", o);
+                    JSONObject r = new JSONObject(resp);
+                    ok = r.optBoolean("ok", false);
+                    if (!ok) err = r.optString("err", "失败");
+                } catch (Throwable t) {
+                    err = t.toString();
+                }
+                final boolean fok = ok;
+                final String ferr = err;
+                ui.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        android.widget.Toast.makeText(QzoneActivity.this, fok ? "评论已发送" : ("评论失败：" + ferr), android.widget.Toast.LENGTH_LONG).show();
+                        if (fok) {
+                            f.comments++;
+                            adapter.notifyDataSetChanged();
+                        }
+                    }
+                });
+            }
+        }, "qq2tv-qz-comment").start();
     }
 
     private void move(int d) {

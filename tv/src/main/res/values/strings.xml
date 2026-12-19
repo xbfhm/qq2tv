@@ -28,4 +28,6 @@ QQ 消息会出现在这里</string>
     <string name="phone_input_title">用手机扫码输入</string>
     <string name="hub_title">更多</string>
     <string name="contacts_title">联系人</string>
+    <string name="account_title">我的 QQ</string>
+    <string name="account_refresh">刷新二维码</string>
 </resources>

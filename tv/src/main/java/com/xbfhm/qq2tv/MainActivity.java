@@ -63,6 +63,9 @@ public class MainActivity extends Activity implements MsgService.Ui {
     private TextView countText;
     private TextView emptyText;
     private SessionAdapter adapter;
+    private android.widget.ImageView myAvatar;
+    private TextView myName;
+    private boolean loginPrompted = false;
 
     private int selected = 0;
     private volatile boolean polling = false;
@@ -80,6 +83,8 @@ public class MainActivity extends Activity implements MsgService.Ui {
         statusText = (TextView) findViewById(R.id.statusText);
         countText = (TextView) findViewById(R.id.countText);
         emptyText = (TextView) findViewById(R.id.emptyText);
+        myAvatar = (android.widget.ImageView) findViewById(R.id.myAvatar);
+        myName = (TextView) findViewById(R.id.myName);
 
         adapter = new SessionAdapter();
         list.setAdapter(adapter);
@@ -116,6 +121,7 @@ public class MainActivity extends Activity implements MsgService.Ui {
         }
         rebuildSessions();
         fetchServerSessions();
+        refreshAccount();
         long lastChk = getSharedPreferences("qq2tv", MODE_PRIVATE).getLong("lastUpdateCheck", 0L);
         if (Net.isServerMode(this) && System.currentTimeMillis() - lastChk > 6L * 3600L * 1000L) {
             getSharedPreferences("qq2tv", MODE_PRIVATE).edit().putLong("lastUpdateCheck", System.currentTimeMillis()).apply();
@@ -428,6 +434,53 @@ public class MainActivity extends Activity implements MsgService.Ui {
         } catch (Throwable t) {
             // ignore
         }
+    }
+
+    private void refreshAccount() {
+        if (!Net.isServerMode(this)) return;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    String resp = Net.get(MainActivity.this, "/tv/login/status", 8000);
+                    JSONObject o = new JSONObject(resp);
+                    final boolean li = o.optBoolean("logged_in", false);
+                    final String uin = o.optString("uin", "");
+                    final String nk = o.optString("nick", "");
+                    ui.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (li) {
+                                myName.setText(nk);
+                                if (myAvatar != null) {
+                                    final String tg = "me:" + uin;
+                                    myAvatar.setTag(tg);
+                                    ImgLoader.loadAvatar(MainActivity.this, uin, new ImgLoader.Cb() {
+                                        @Override
+                                        public void onBitmap(android.graphics.Bitmap b) {
+                                            if (tg.equals(myAvatar.getTag()) && b != null) myAvatar.setImageBitmap(b);
+                                        }
+                                    });
+                                }
+                            } else {
+                                myName.setText("未登录");
+                                if (myAvatar != null) myAvatar.setImageBitmap(null);
+                                if (!loginPrompted) {
+                                    loginPrompted = true;
+                                    try {
+                                        startActivity(new Intent(MainActivity.this, AccountActivity.class));
+                                    } catch (Throwable t) {
+                                        // ignore
+                                    }
+                                }
+                            }
+                        }
+                    });
+                } catch (Throwable t) {
+                    // ignore
+                }
+            }
+        }, "qq2tv-me").start();
     }
 
     private void togglePin() {

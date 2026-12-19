@@ -5,7 +5,9 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.WindowManager;
-import android.widget.MediaController;
+import android.os.Handler;
+import android.os.Looper;
+import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.VideoView;
 
@@ -14,6 +16,9 @@ public class VideoActivity extends Activity {
 
     private VideoView vv;
     private TextView st;
+    private SeekBar seek;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private boolean dragging = false;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -22,6 +27,30 @@ public class VideoActivity extends Activity {
         setContentView(R.layout.activity_video);
         vv = (VideoView) findViewById(R.id.videoView);
         st = (TextView) findViewById(R.id.videoStatus);
+        seek = (SeekBar) findViewById(R.id.videoSeek);
+        seek.setMax(1000);
+        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar sb) {
+                dragging = true;
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar sb) {
+                dragging = false;
+                try {
+                    int dur = vv.getDuration();
+                    if (dur > 0) vv.seekTo((int) (dur * (sb.getProgress() / 1000.0)));
+                } catch (Throwable t) {
+                    // ignore
+                }
+            }
+        });
+        ui.post(tick);
         String raw = getIntent().getStringExtra("url");
         if (raw == null || raw.isEmpty()) {
             finish();
@@ -32,7 +61,7 @@ public class VideoActivity extends Activity {
         vv.setOnPreparedListener(new android.media.MediaPlayer.OnPreparedListener() {
             @Override
             public void onPrepared(android.media.MediaPlayer mp) {
-                st.setText("OK 暂停/继续 · 左右键快进快退 · 返回键退出");
+                st.setText("正在播放");
                 try {
                     vv.start();
                 } catch (Throwable t) {
@@ -49,6 +78,35 @@ public class VideoActivity extends Activity {
         });
         vv.setVideoURI(Uri.parse(play));
         vv.requestFocus();
+    }
+
+    private final Runnable tick = new Runnable() {
+        @Override
+        public void run() {
+            try {
+                int dur = vv.getDuration();
+                int pos = vv.getCurrentPosition();
+                if (dur > 0) {
+                    if (!dragging) seek.setProgress((int) (pos * 1000L / dur));
+                    st.setText(fmt(pos) + " / " + fmt(dur) + "   OK 暂停/继续 · 左右快进快退 · 返回退出");
+                }
+            } catch (Throwable t) {
+                // ignore
+            }
+            ui.postDelayed(this, 500);
+        }
+    };
+
+    private String fmt(int ms) {
+        if (ms < 0) ms = 0;
+        int s = ms / 1000;
+        return String.format("%02d:%02d", s / 60, s % 60);
+    }
+
+    @Override
+    protected void onDestroy() {
+        ui.removeCallbacksAndMessages(null);
+        super.onDestroy();
     }
 
     @Override

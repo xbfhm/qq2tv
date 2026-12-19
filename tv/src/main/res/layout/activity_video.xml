@@ -10,14 +10,30 @@
         android:layout_height="match_parent"
         android:layout_gravity="center" />
 
-    <TextView
-        android:id="@+id/videoStatus"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
         android:background="#88000000"
-        android:gravity="center"
-        android:padding="8dp"
-        android:textColor="#CCCCCC"
-        android:textSize="14sp" />
+        android:orientation="vertical"
+        android:paddingLeft="20dp"
+        android:paddingRight="20dp"
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp">
+
+        <SeekBar
+            android:id="@+id/videoSeek"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:focusable="false"
+            android:max="1000" />
+
+        <TextView
+            android:id="@+id/videoStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:textColor="#DDDDDD"
+            android:textSize="14sp" />
+    </LinearLayout>
 </FrameLayout>
