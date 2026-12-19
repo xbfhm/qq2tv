@@ -11,4 +11,13 @@
     <string name="compose_send">发送</string>
     <string name="compose_phone">改用手机输入</string>
     <string name="compose_cancel">取消</string>
+    <string name="settings_title">服务器设置</string>
+    <string name="settings_hint">服务器地址和 token 都填 = 服务器模式（连 Linux QQ 服务器，可看全部消息/历史）；服务器地址留空保存 = 本机模式（手机端转发）。长按 OK 打开本页。</string>
+    <string name="settings_server_label">服务器地址</string>
+    <string name="settings_server_hint">http://134.175.127.179:18080</string>
+    <string name="settings_token_label">Token</string>
+    <string name="settings_token_hint">桥接服务 token</string>
+    <string name="settings_test">测试连接</string>
+    <string name="settings_save">保存</string>
+    <string name="settings_back">返回</string>
 </resources>

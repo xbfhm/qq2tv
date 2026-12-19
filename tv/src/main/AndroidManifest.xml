@@ -36,6 +36,13 @@
             android:screenOrientation="landscape"
             android:windowSoftInputMode="stateVisible|adjustResize" />
 
+        <activity
+            android:name=".SettingsActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="false"
+            android:screenOrientation="landscape"
+            android:windowSoftInputMode="stateVisible|adjustResize" />
+
         <service
             android:name=".MsgService"
             android:exported="false" />

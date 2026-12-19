@@ -89,6 +89,8 @@ public final class MsgStore {
                 m.text = o.optString("text", "");
                 m.time = o.optLong("time", 0L);
                 m.key = o.optString("key", "");
+                m.peerType = o.optString("peerType", "");
+                m.peerId = o.optString("peerId", "");
                 list.add(m);
             }
         } catch (Throwable t) {
@@ -118,6 +120,8 @@ public final class MsgStore {
                 o.put("text", m.text);
                 o.put("time", m.time);
                 o.put("key", m.key);
+                o.put("peerType", m.peerType);
+                o.put("peerId", m.peerId);
                 arr.put(o);
             }
             out = new FileOutputStream(f);

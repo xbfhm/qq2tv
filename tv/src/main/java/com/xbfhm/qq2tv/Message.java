@@ -7,6 +7,8 @@ public class Message {
     public String text = "";
     public long time = System.currentTimeMillis();
     public String key = "";
+    public String peerType = "";
+    public String peerId = "";
 
     public Message() {
     }
