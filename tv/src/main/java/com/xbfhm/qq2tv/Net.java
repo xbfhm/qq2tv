@@ -71,7 +71,11 @@ public final class Net {
     }
 
     public static String get(Context c, String path) throws Exception {
-        return getUrl(url(c, path), 8000);
+        return getUrl(url(c, path), 15000);
+    }
+
+    public static String get(Context c, String path, int timeout) throws Exception {
+        return getUrl(url(c, path), timeout);
     }
 
     public static String getUrl(String u, int timeout) throws Exception {

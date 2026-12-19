@@ -39,7 +39,7 @@ public class QzoneActivity extends Activity {
     private FeedAdapter adapter;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private int selected = 0;
-    private String kind = "home";
+    private String kind = "friend";
     private final SimpleDateFormat fmt = new SimpleDateFormat("MM-dd HH:mm", Locale.getDefault());
 
     @Override
@@ -62,7 +62,7 @@ public class QzoneActivity extends Activity {
             @Override
             public void run() {
                 try {
-                    String resp = Net.get(QzoneActivity.this, "/tv/qzone?kind=" + kind);
+                    String resp = Net.get(QzoneActivity.this, "/tv/qzone?kind=" + kind, 30000);
                     JSONObject o = new JSONObject(resp);
                     JSONArray arr = o.optJSONArray("feeds");
                     final List<Feed> out = new ArrayList<Feed>();
@@ -126,7 +126,7 @@ public class QzoneActivity extends Activity {
             return true;
         }
         if (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT) {
-            kind = "home".equals(kind) ? "mine" : "home";
+            kind = "friend".equals(kind) ? "mine" : "friend";
             selected = 0;
             load();
             return true;

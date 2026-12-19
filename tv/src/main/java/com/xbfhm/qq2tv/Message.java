@@ -10,6 +10,8 @@ public class Message {
     public String peerType = "";
     public String peerId = "";
     public String images = "";      // 逗号分隔的图片原始 URL
+    public String imgFiles = "";    // 逗号分隔的图片 file id（URL 失效时兜底）
+    public String videos = "";      // 逗号分隔的视频 URL
     public String senderId = "";
     public String peerName = "";
     public String senderName = "";

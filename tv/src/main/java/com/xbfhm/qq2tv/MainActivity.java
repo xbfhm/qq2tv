@@ -116,6 +116,11 @@ public class MainActivity extends Activity implements MsgService.Ui {
         }
         rebuildSessions();
         fetchServerSessions();
+        long lastChk = getSharedPreferences("qq2tv", MODE_PRIVATE).getLong("lastUpdateCheck", 0L);
+        if (Net.isServerMode(this) && System.currentTimeMillis() - lastChk > 6L * 3600L * 1000L) {
+            getSharedPreferences("qq2tv", MODE_PRIVATE).edit().putLong("lastUpdateCheck", System.currentTimeMillis()).apply();
+            Updater.checkAndPrompt(this, false);
+        }
     }
 
     @Override
@@ -218,6 +223,8 @@ public class MainActivity extends Activity implements MsgService.Ui {
             m.time = x.optLong("time", System.currentTimeMillis() / 1000L) * 1000L;
             m.key = "s" + x.optLong("seq", 0);
             m.images = joinArr(x.optJSONArray("images"));
+            m.imgFiles = joinArr(x.optJSONArray("imgfiles"));
+            m.videos = joinArr(x.optJSONArray("videos"));
             if (hasKey(m.key)) continue;
             MsgStore.get().add(m);
             added = true;

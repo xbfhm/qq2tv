@@ -12,6 +12,7 @@ import android.widget.TextView;
 public class ImageViewActivity extends Activity {
 
     private String[] urls = new String[0];
+    private String[] files = new String[0];
     private int index = 0;
     private ImageView img;
     private TextView hint;
@@ -25,6 +26,8 @@ public class ImageViewActivity extends Activity {
         String csv = getIntent().getStringExtra("images");
         index = getIntent().getIntExtra("index", 0);
         if (csv != null) urls = csv.split(",");
+        String fc = getIntent().getStringExtra("files");
+        if (fc != null && !fc.isEmpty()) files = fc.split(",");
         if (urls.length == 0) {
             finish();
             return;
@@ -36,8 +39,9 @@ public class ImageViewActivity extends Activity {
     private void show() {
         hint.setText((index + 1) + " / " + urls.length + "   左右键切换 · 返回键退出");
         final String u = urls[index];
+        String fid = (index < files.length) ? files[index] : "";
         img.setImageBitmap(null);
-        ImgLoader.loadImage(this, u, 1600, new ImgLoader.Cb() {
+        ImgLoader.loadImageEx(this, u, fid, 1600, new ImgLoader.Cb() {
             @Override
             public void onBitmap(Bitmap b) {
                 if (b != null && u.equals(urls[index])) img.setImageBitmap(b);

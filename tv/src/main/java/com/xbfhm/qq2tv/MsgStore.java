@@ -85,6 +85,8 @@ public final class MsgStore {
                 m.peerType = o.optString("peerType", "");
                 m.peerId = o.optString("peerId", "");
                 m.images = o.optString("images", "");
+                m.imgFiles = o.optString("imgFiles", "");
+                m.videos = o.optString("videos", "");
                 m.senderId = o.optString("senderId", "");
                 m.peerName = o.optString("peerName", "");
                 m.senderName = o.optString("senderName", "");
@@ -120,6 +122,8 @@ public final class MsgStore {
                 o.put("peerType", m.peerType);
                 o.put("peerId", m.peerId);
                 o.put("images", m.images);
+                o.put("imgFiles", m.imgFiles);
+                o.put("videos", m.videos);
                 o.put("senderId", m.senderId);
                 o.put("peerName", m.peerName);
                 o.put("senderName", m.senderName);

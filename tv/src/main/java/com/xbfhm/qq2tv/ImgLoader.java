@@ -23,7 +23,7 @@ public final class ImgLoader {
             return 1;
         }
     };
-    private static final ExecutorService POOL = Executors.newFixedThreadPool(3);
+    private static final ExecutorService POOL = Executors.newFixedThreadPool(4);
     private static final Handler UI = new Handler(Looper.getMainLooper());
 
     private ImgLoader() {
@@ -71,8 +71,14 @@ public final class ImgLoader {
     }
 
     public static void loadImage(final Context ctx, final String rawUrl, final int maxSide, final Cb cb) {
-        String u = Net.url(ctx, "/tv/img?u=" + android.net.Uri.encode(rawUrl));
-        load(ctx, "img:" + rawUrl, u, maxSide, cb);
+        loadImageEx(ctx, rawUrl, "", maxSide, cb);
+    }
+
+    public static void loadImageEx(final Context ctx, final String rawUrl, final String fileId, final int maxSide, final Cb cb) {
+        String path = "/tv/img?u=" + android.net.Uri.encode(rawUrl == null ? "" : rawUrl);
+        if (fileId != null && !fileId.isEmpty()) path += "&f=" + android.net.Uri.encode(fileId);
+        String u = Net.url(ctx, path);
+        load(ctx, "img:" + rawUrl + "|" + fileId, u, maxSide, cb);
     }
 
     public static void loadAvatar(final Context ctx, final String uin, final Cb cb) {

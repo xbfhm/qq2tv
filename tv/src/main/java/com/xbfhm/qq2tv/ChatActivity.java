@@ -121,6 +121,8 @@ public class ChatActivity extends Activity {
                             m.time = x.optLong("time", 0) * 1000L;
                             m.self = x.optBoolean("self", false);
                             m.images = joinArr(x.optJSONArray("images"));
+                            m.imgFiles = joinArr(x.optJSONArray("imgfiles"));
+                            m.videos = joinArr(x.optJSONArray("videos"));
                             m.key = "h" + m.time + "_" + m.text.hashCode();
                             hs.add(m);
                         }
@@ -211,7 +213,12 @@ public class ChatActivity extends Activity {
             if (m.images != null && !m.images.isEmpty()) {
                 Intent i = new Intent(this, ImageViewActivity.class);
                 i.putExtra("images", m.images);
+                i.putExtra("files", m.imgFiles == null ? "" : m.imgFiles);
                 i.putExtra("index", 0);
+                startActivity(i);
+            } else if (m.videos != null && !m.videos.isEmpty()) {
+                Intent i = new Intent(this, VideoActivity.class);
+                i.putExtra("url", m.videos.split(",")[0]);
                 startActivity(i);
             }
         }
@@ -289,11 +296,12 @@ public class ChatActivity extends Activity {
 
             if (m.images != null && !m.images.isEmpty()) {
                 final String first = m.images.split(",")[0];
+                final String firstFile = (m.imgFiles == null || m.imgFiles.isEmpty()) ? "" : m.imgFiles.split(",")[0];
                 img.setVisibility(View.VISIBLE);
                 img.setImageBitmap(null);
                 final String tag = "chat:" + m.key;
                 img.setTag(tag);
-                ImgLoader.loadImage(ChatActivity.this, first, 360, new ImgLoader.Cb() {
+                ImgLoader.loadImageEx(ChatActivity.this, first, firstFile, 360, new ImgLoader.Cb() {
                     @Override
                     public void onBitmap(android.graphics.Bitmap b) {
                         if (tag.equals(img.getTag()) && b != null) img.setImageBitmap(b);

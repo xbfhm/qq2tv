@@ -17,6 +17,7 @@ public class HubActivity extends Activity {
     private final String[] items = new String[]{
             "联系人（好友 & 群）",
             "好友动态（QQ 空间）",
+            "检查更新（当前 " + Updater.currentVersion(this) + "）",
             "服务器设置"
     };
     private int selected = 0;
@@ -78,6 +79,7 @@ public class HubActivity extends Activity {
         if (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER) {
             if (selected == 0) startActivity(new Intent(this, ContactsActivity.class));
             else if (selected == 1) startActivity(new Intent(this, QzoneActivity.class));
+            else if (selected == 2) Updater.checkAndPrompt(this, true);
             else startActivity(new Intent(this, SettingsActivity.class));
             return true;
         }
