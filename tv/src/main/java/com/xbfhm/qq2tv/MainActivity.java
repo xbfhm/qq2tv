@@ -3,8 +3,6 @@ package com.xbfhm.qq2tv;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.drawable.ColorDrawable;
-import android.media.AudioManager;
-import android.media.ToneGenerator;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -16,6 +14,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.BaseAdapter;
+import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.TextView;
 
@@ -24,40 +23,48 @@ import org.json.JSONObject;
 
 import java.io.InputStream;
 import java.net.HttpURLConnection;
-import java.net.Inet4Address;
-import java.net.InetAddress;
-import java.net.NetworkInterface;
 import java.net.URL;
-import java.net.URLEncoder;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
-import java.util.Enumeration;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
+/** 会话列表（QQ 风格）。点会话进聊天页。 */
 public class MainActivity extends Activity implements MsgService.Ui {
 
     private static final String TAG = "QQ2TV";
-    private static final int MAX_ITEMS = 300;
+    private static final int MAX_ITEMS = 600;
 
-    private final List<Message> data = new ArrayList<Message>();
-    private final Set<String> expanded = new HashSet<String>();
+    private static class Session {
+        String key, type, peer, name, lastText, lastSender;
+        long lastTime;
+        int unread;
+    }
+
+    private final Map<String, Session> map = new LinkedHashMap<String, Session>();
+    private final List<Session> sessions = new ArrayList<Session>();
+    private final Map<String, Integer> unread = new HashMap<String, Integer>();
+    private static final Set<String> READ_KEYS = new HashSet<String>();
+
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final SimpleDateFormat hhmm = new SimpleDateFormat("HH:mm", Locale.getDefault());
+    private final SimpleDateFormat md = new SimpleDateFormat("MM-dd", Locale.getDefault());
 
     private ListView list;
     private TextView statusText;
-    private TextView ipText;
     private TextView countText;
     private TextView emptyText;
-    private MsgAdapter adapter;
-    private ToneGenerator tone;
+    private SessionAdapter adapter;
 
     private int selected = 0;
     private volatile boolean polling = false;
+    private volatile int failCount = 0;
     private volatile boolean serverOk = false;
     private Thread poller;
 
@@ -69,25 +76,15 @@ public class MainActivity extends Activity implements MsgService.Ui {
 
         list = (ListView) findViewById(R.id.list);
         statusText = (TextView) findViewById(R.id.statusText);
-        ipText = (TextView) findViewById(R.id.ipText);
         countText = (TextView) findViewById(R.id.countText);
         emptyText = (TextView) findViewById(R.id.emptyText);
 
-        adapter = new MsgAdapter();
+        adapter = new SessionAdapter();
         list.setAdapter(adapter);
         list.setItemsCanFocus(false);
 
-        ipText.setText("本机 " + localIp() + " : " + MsgServer.TCP_PORT);
-
         MsgStore.get().init(getApplicationContext());
-        reloadFromStore();
-        setupHeader();
-
-        try {
-            tone = new ToneGenerator(AudioManager.STREAM_NOTIFICATION, 70);
-        } catch (Throwable t) {
-            Log.w(TAG, "tone init failed: " + t);
-        }
+        rebuildSessions();
 
         try {
             startService(new Intent(this, MsgService.class));
@@ -100,11 +97,6 @@ public class MainActivity extends Activity implements MsgService.Ui {
     @Override
     protected void onDestroy() {
         stopPolling();
-        try {
-            if (tone != null) tone.release();
-        } catch (Throwable t) {
-            // ignore
-        }
         ui.removeCallbacksAndMessages(null);
         super.onDestroy();
     }
@@ -113,9 +105,14 @@ public class MainActivity extends Activity implements MsgService.Ui {
     protected void onResume() {
         super.onResume();
         MsgService.setUi(this);
-        reloadFromStore();
-        setupHeader();
-        startPollingIfServer();
+        if (Net.isServerMode(this)) {
+            startPolling();
+        } else {
+            stopPolling();
+            statusText.setText("○ 本机模式");
+            statusText.setTextColor(0xFFFFB020);
+        }
+        rebuildSessions();
     }
 
     @Override
@@ -128,37 +125,18 @@ public class MainActivity extends Activity implements MsgService.Ui {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        reloadFromStore();
+        rebuildSessions();
     }
 
-    private void setupHeader() {
-        String srv = Prefs.server(this);
-        if (srv != null && !srv.isEmpty()) {
-            ipText.setText("服务器 " + srv.replace("http://", "").replace("https://", ""));
-        } else {
-            ipText.setText("本机 " + localIp() + " : " + MsgServer.TCP_PORT);
-        }
-    }
-
-    private void openSettings() {
-        try {
-            startActivity(new Intent(this, SettingsActivity.class));
-        } catch (Throwable t) {
-            flashFooter("打不开设置：" + t);
-        }
-    }
+    // ---------------- 轮询服务器 ----------------
 
     private void stopPolling() {
         polling = false;
         poller = null;
     }
 
-    private void startPollingIfServer() {
+    private void startPolling() {
         stopPolling();
-        final String srv = Prefs.server(this);
-        if (srv == null || srv.isEmpty()) return;
-        final String base = srv.endsWith("/") ? srv.substring(0, srv.length() - 1) : srv;
-        final String tok = Prefs.token(this);
         polling = true;
         Thread t = new Thread(new Runnable() {
             @Override
@@ -166,10 +144,10 @@ public class MainActivity extends Activity implements MsgService.Ui {
                 while (polling) {
                     try {
                         long since = Prefs.lastSeq(MainActivity.this);
-                        String url = base + "/tv/poll?since=" + since + "&token=" + URLEncoder.encode(tok, "UTF-8");
+                        String url = Net.url(MainActivity.this, "/tv/poll?since=" + since);
                         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-                        c.setConnectTimeout(4000);
-                        c.setReadTimeout(4000);
+                        c.setConnectTimeout(5000);
+                        c.setReadTimeout(8000);
                         c.setRequestMethod("GET");
                         int code = c.getResponseCode();
                         if (code == 200) {
@@ -182,6 +160,7 @@ public class MainActivity extends Activity implements MsgService.Ui {
                             final JSONArray arr = o.optJSONArray("messages");
                             long now = o.optLong("now", since);
                             Prefs.setLastSeq(MainActivity.this, now);
+                            failCount = 0;
                             serverOk = true;
                             if (arr != null && arr.length() > 0) {
                                 ui.post(new Runnable() {
@@ -192,14 +171,14 @@ public class MainActivity extends Activity implements MsgService.Ui {
                                 });
                             }
                         } else {
-                            serverOk = false;
+                            fail();
                         }
                         c.disconnect();
                     } catch (Throwable t) {
-                        serverOk = false;
+                        fail();
                     }
                     try {
-                        Thread.sleep(2000);
+                        Thread.sleep(1500);
                     } catch (Exception e) {
                         // ignore
                     }
@@ -211,15 +190,12 @@ public class MainActivity extends Activity implements MsgService.Ui {
         t.start();
     }
 
-    private boolean hasKey(String key) {
-        for (int i = 0; i < data.size(); i++) {
-            if (key.equals(data.get(i).key)) return true;
-        }
-        return false;
+    private void fail() {
+        failCount++;
+        if (failCount >= 3) serverOk = false;
     }
 
     private void addServerMessages(JSONArray arr) {
-        int before = data.size();
         boolean added = false;
         for (int i = 0; i < arr.length(); i++) {
             JSONObject x = arr.optJSONObject(i);
@@ -228,39 +204,95 @@ public class MainActivity extends Activity implements MsgService.Ui {
             m.pkg = "server";
             m.peerType = x.optString("type", "");
             m.peerId = x.optString("peer", "");
-            String pn = x.optString("peer_name", "");
-            String sn = x.optString("sender_name", "");
+            m.peerName = x.optString("peer_name", "");
+            m.senderName = x.optString("sender_name", "");
+            m.senderId = x.optString("sender", "");
+            m.self = x.optBoolean("self", false);
             boolean grp = "group".equals(m.peerType);
             m.app = grp ? "群" : "QQ";
-            m.title = grp ? (pn + " · " + sn) : sn;
+            m.title = m.peerName;
             m.text = x.optString("text", "");
             m.time = x.optLong("time", System.currentTimeMillis() / 1000L) * 1000L;
             m.key = "s" + x.optLong("seq", 0);
+            m.images = joinArr(x.optJSONArray("images"));
             if (hasKey(m.key)) continue;
-            data.add(0, m);
             MsgStore.get().add(m);
             added = true;
+            String sk = m.peerType + ":" + m.peerId;
+            if (!m.self) {
+                if (!TextUtils.equals(sk, openChatKey)) {
+                    Integer c = unread.get(sk);
+                    unread.put(sk, c == null ? 1 : c + 1);
+                }
+            }
         }
-        while (data.size() > MAX_ITEMS) data.remove(data.size() - 1);
-        if (!added) return;
-        selected = 0;
-        adapter.notifyDataSetChanged();
-        emptyText.setVisibility(data.isEmpty() ? View.VISIBLE : View.GONE);
-        countText.setText(data.isEmpty() ? "" : ("共 " + data.size() + " 条"));
-        list.setSelection(0);
-        if (before > 0) beep();
+        if (added) rebuildSessions();
     }
 
-    private void reloadFromStore() {
-        if (adapter == null) return;
-        java.util.List<Message> snap = MsgStore.get().snapshot();
-        data.clear();
-        data.addAll(snap);
-        selected = 0;
+    private static volatile String openChatKey = "";
+
+    public static void setOpenChat(String key) {
+        openChatKey = key == null ? "" : key;
+    }
+
+    private static String joinArr(JSONArray a) {
+        if (a == null) return "";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < a.length(); i++) {
+            String s = a.optString(i, "");
+            if (s.isEmpty()) continue;
+            if (sb.length() > 0) sb.append(",");
+            sb.append(s);
+        }
+        return sb.toString();
+    }
+
+    private boolean hasKey(String key) {
+        for (Session s : sessions) {
+            // nothing
+        }
+        List<Message> snap = MsgStore.get().snapshot();
+        for (Message m : snap) {
+            if (key.equals(m.key)) return true;
+        }
+        return false;
+    }
+
+    private void rebuildSessions() {
+        map.clear();
+        List<Message> snap = MsgStore.get().snapshot();
+        for (Message m : snap) {
+            if (m.peerType == null || m.peerType.isEmpty() || m.peerId == null || m.peerId.isEmpty()) continue;
+            String key = m.peerType + ":" + m.peerId;
+            Session s = map.get(key);
+            if (s == null) {
+                s = new Session();
+                s.key = key;
+                s.type = m.peerType;
+                s.peer = m.peerId;
+                s.name = m.peerName == null || m.peerName.isEmpty() ? m.title : m.peerName;
+                s.lastText = m.text;
+                s.lastSender = m.senderName;
+                s.lastTime = m.time;
+                Integer u = unread.get(key);
+                s.unread = u == null ? 0 : u;
+                map.put(key, s);
+            }
+        }
+        sessions.clear();
+        sessions.addAll(map.values());
+        // 按最后时间倒序
+        java.util.Collections.sort(sessions, new java.util.Comparator<Session>() {
+            @Override
+            public int compare(Session a, Session b) {
+                return Long.compare(b.lastTime, a.lastTime);
+            }
+        });
+        if (selected >= sessions.size()) selected = Math.max(0, sessions.size() - 1);
         adapter.notifyDataSetChanged();
-        emptyText.setVisibility(data.isEmpty() ? View.VISIBLE : View.GONE);
-        countText.setText(data.isEmpty() ? "" : ("共 " + data.size() + " 条"));
-        if (!data.isEmpty()) list.setSelection(0);
+        emptyText.setVisibility(sessions.isEmpty() ? View.VISIBLE : View.GONE);
+        countText.setText(sessions.isEmpty() ? "" : ("会话 " + sessions.size()));
+        if (!sessions.isEmpty()) list.setSelection(selected);
     }
 
     private final Runnable statusTick = new Runnable() {
@@ -272,13 +304,15 @@ public class MainActivity extends Activity implements MsgService.Ui {
     };
 
     private void updateStatus() {
-        String srv = Prefs.server(this);
-        if (srv != null && !srv.isEmpty()) {
+        if (Net.isServerMode(this)) {
             if (serverOk) {
-                statusText.setText("● 服务器已连接");
+                statusText.setText("● 已连接");
                 statusText.setTextColor(0xFF35D07F);
+            } else if (failCount > 0) {
+                statusText.setText("○ 重连中…");
+                statusText.setTextColor(0xFFFFB020);
             } else {
-                statusText.setText("○ 服务器连接中…");
+                statusText.setText("○ 连接中…");
                 statusText.setTextColor(0xFFFFB020);
             }
             return;
@@ -286,39 +320,38 @@ public class MainActivity extends Activity implements MsgService.Ui {
         long seen = MsgService.lastSeen;
         boolean on = seen > 0 && System.currentTimeMillis() - seen < 90000L;
         if (on) {
-            statusText.setText("● " + getString(R.string.connected));
+            statusText.setText("● 手机已连接");
             statusText.setTextColor(0xFF35D07F);
         } else {
-            statusText.setText("○ " + getString(R.string.waiting));
+            statusText.setText("○ 等待手机");
             statusText.setTextColor(0xFFFFB020);
         }
     }
 
-    @Override
-    public void onMessage(final Message m) {
-        ui.post(new Runnable() {
-            @Override
-            public void run() {
-                addMessage(m);
-            }
-        });
+    // ---------------- 遥控器 ----------------
+
+    private void openChat(Session s) {
+        unread.remove(s.key);
+        READ_KEYS.add(s.key);
+        s.unread = 0;
+        Intent i = new Intent(this, ChatActivity.class);
+        i.putExtra("type", s.type);
+        i.putExtra("peer", s.peer);
+        i.putExtra("name", s.name);
+        startActivity(i);
     }
 
-    private void addMessage(Message m) {
-        data.add(0, m);
-        if (data.size() > MAX_ITEMS) data.remove(data.size() - 1);
-        selected = 0;
-        emptyText.setVisibility(View.GONE);
-        countText.setText("共 " + data.size() + " 条");
-        adapter.notifyDataSetChanged();
-        list.setSelection(0);
-        updateStatus();
-        beep();
-    }
-
-    private void beep() {
+    private void openSettings() {
         try {
-            if (tone != null) tone.startTone(ToneGenerator.TONE_PROP_BEEP, 120);
+            startActivity(new Intent(this, SettingsActivity.class));
+        } catch (Throwable t) {
+            // ignore
+        }
+    }
+
+    private void openQzone() {
+        try {
+            startActivity(new Intent(this, QzoneActivity.class));
         } catch (Throwable t) {
             // ignore
         }
@@ -339,8 +372,11 @@ public class MainActivity extends Activity implements MsgService.Ui {
             openSettings();
             return true;
         }
-        if (data.isEmpty()) return true;
-
+        if (k == KeyEvent.KEYCODE_MENU) {
+            openQzone();
+            return true;
+        }
+        if (sessions.isEmpty()) return true;
         if (k == KeyEvent.KEYCODE_DPAD_DOWN) {
             move(1);
         } else if (k == KeyEvent.KEYCODE_DPAD_UP) {
@@ -349,22 +385,8 @@ public class MainActivity extends Activity implements MsgService.Ui {
             move(-5);
         } else if (k == KeyEvent.KEYCODE_DPAD_RIGHT || k == KeyEvent.KEYCODE_PAGE_DOWN) {
             move(5);
-        } else if (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER
-                || k == KeyEvent.KEYCODE_NUMPAD_ENTER) {
-            if (e.getRepeatCount() > 0) {
-                openSettings();
-                return true;
-            }
-            Message m = data.get(selected);
-            if (!expanded.remove(m.key)) expanded.add(m.key);
-            adapter.notifyDataSetChanged();
-            if (selected >= 0 && selected < data.size()) list.setSelection(selected);
-        } else if (k == KeyEvent.KEYCODE_MENU) {
-            if (e.getRepeatCount() == 0) {
-                openCompose();
-            } else {
-                clearAll();
-            }
+        } else if (okKey) {
+            openChat(sessions.get(selected));
         }
         return true;
     }
@@ -379,101 +401,45 @@ public class MainActivity extends Activity implements MsgService.Ui {
     }
 
     private void move(int delta) {
-        int n = data.size();
-        if (n == 0) return;
+        if (sessions.isEmpty()) return;
         selected += delta;
         if (selected < 0) selected = 0;
-        if (selected > n - 1) selected = n - 1;
+        if (selected > sessions.size() - 1) selected = sessions.size() - 1;
         adapter.notifyDataSetChanged();
         list.setSelection(selected);
     }
 
-    private void openCompose() {
-        if (data.isEmpty()) return;
-        Message m = data.get(selected);
-        Intent i = new Intent(this, TVComposeActivity.class);
-        i.putExtra("title", m.displayTitle());
-        i.putExtra("text", m.text == null ? "" : m.text);
-        i.putExtra("peerType", m.peerType == null ? "" : m.peerType);
-        i.putExtra("peerId", m.peerId == null ? "" : m.peerId);
-        try {
-            startActivity(i);
-        } catch (Throwable t) {
-            flashFooter("打不开输入界面：" + t);
-        }
-    }
-
     @Override
-    public void onAck(String id) {
+    public void onMessage(final Message m) {
         ui.post(new Runnable() {
             @Override
             public void run() {
-                flashFooter("已发送 ✓");
+                rebuildSessions();
             }
         });
     }
 
-    private void flashFooter(String text) {
-        final TextView footer = (TextView) findViewById(R.id.footerText);
-        if (footer == null) return;
-        final CharSequence old = footer.getText();
-        footer.setText(text);
-        footer.setTextColor(0xFF35D07F);
-        ui.postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                footer.setText(old);
-                footer.setTextColor(0xFF7A8496);
-            }
-        }, 4000);
+    @Override
+    public void onAck(String id) {
+        // 服务器模式下不需要
     }
 
-    private void clearAll() {
-        MsgStore.get().clear();
-        data.clear();
-        expanded.clear();
-        selected = 0;
-        adapter.notifyDataSetChanged();
-        countText.setText("");
-        emptyText.setVisibility(View.VISIBLE);
+    private String timeText(long t) {
+        if (t <= 0) return "";
+        long now = System.currentTimeMillis();
+        if (now - t < 24 * 3600 * 1000L) return hhmm.format(new Date(t));
+        return md.format(new Date(t));
     }
 
-    private String localIp() {
-        try {
-            Enumeration<NetworkInterface> ifs = NetworkInterface.getNetworkInterfaces();
-            String fallback = null;
-            while (ifs != null && ifs.hasMoreElements()) {
-                NetworkInterface ni = ifs.nextElement();
-                if (ni == null) continue;
-                String name = ni.getName() == null ? "" : ni.getName();
-                if (name.startsWith("lo")) continue;
-                Enumeration<InetAddress> addrs = ni.getInetAddresses();
-                while (addrs != null && addrs.hasMoreElements()) {
-                    InetAddress a = addrs.nextElement();
-                    if (!(a instanceof Inet4Address)) continue;
-                    if (a.isLoopbackAddress()) continue;
-                    String ip = a.getHostAddress();
-                    if (ip == null) continue;
-                    if (name.startsWith("wlan") || name.startsWith("eth")) return ip;
-                    if (fallback == null) fallback = ip;
-                }
-            }
-            if (fallback != null) return fallback;
-        } catch (Throwable t) {
-            Log.w(TAG, "ip: " + t);
-        }
-        return "0.0.0.0";
-    }
-
-    private class MsgAdapter extends BaseAdapter {
+    private class SessionAdapter extends BaseAdapter {
         @Override
         public int getCount() {
-            return data.size();
+            return sessions.size();
         }
 
         @Override
         public Object getItem(int p) {
-            return data.get(p);
+            return sessions.get(p);
         }
 
         @Override
@@ -485,28 +451,50 @@ public class MainActivity extends Activity implements MsgService.Ui {
         public View getView(int pos, View convert, ViewGroup parent) {
             View v = convert;
             if (v == null) {
-                v = LayoutInflater.from(MainActivity.this).inflate(R.layout.item_msg, parent, false);
+                v = LayoutInflater.from(MainActivity.this).inflate(R.layout.item_session, parent, false);
             }
-            Message m = data.get(pos);
-            TextView tag = (TextView) v.findViewById(R.id.appTag);
-            TextView title = (TextView) v.findViewById(R.id.titleText);
+            final Session s = sessions.get(pos);
+            ImageView av = (ImageView) v.findViewById(R.id.avatar);
+            TextView name = (TextView) v.findViewById(R.id.nameText);
+            TextView last = (TextView) v.findViewById(R.id.lastText);
             TextView time = (TextView) v.findViewById(R.id.timeText);
-            TextView body = (TextView) v.findViewById(R.id.bodyText);
+            TextView badge = (TextView) v.findViewById(R.id.badgeText);
 
-            String app = m.app == null ? "" : m.app.trim();
-            if (app.isEmpty()) app = "消息";
-            tag.setText(app);
-            title.setText(m.displayTitle());
-            time.setText(hhmm.format(new Date(m.time)));
-            body.setText(m.text == null ? "" : m.text);
-
-            if (expanded.contains(m.key)) {
-                body.setMaxLines(80);
-                body.setEllipsize(null);
-            } else {
-                body.setMaxLines(2);
-                body.setEllipsize(TextUtils.TruncateAt.END);
+            name.setText(s.name);
+            String lt = s.lastText == null ? "" : s.lastText.replace("\n", " ");
+            if ("group".equals(s.type) && s.lastSender != null && !s.lastSender.isEmpty()) {
+                lt = s.lastSender + "：" + lt;
             }
+            last.setText(lt);
+            time.setText(timeText(s.lastTime));
+
+            if (s.unread > 0) {
+                badge.setVisibility(View.VISIBLE);
+                badge.setText(s.unread > 99 ? "99+" : String.valueOf(s.unread));
+            } else {
+                badge.setVisibility(View.GONE);
+            }
+
+            av.setImageBitmap(null);
+            final String tagKey = s.type + ":" + s.peer;
+            av.setTag(tagKey);
+            if ("group".equals(s.type)) {
+                final String gurl = Net.url(MainActivity.this, "/tv/avatar?gid=" + s.peer);
+                ImgLoader.load(MainActivity.this, "gav:" + s.peer, gurl, 120, new ImgLoader.Cb() {
+                    @Override
+                    public void onBitmap(android.graphics.Bitmap b) {
+                        if (tagKey.equals(av.getTag()) && b != null) av.setImageBitmap(b);
+                    }
+                });
+            } else {
+                ImgLoader.loadAvatar(MainActivity.this, s.peer, new ImgLoader.Cb() {
+                    @Override
+                    public void onBitmap(android.graphics.Bitmap b) {
+                        if (tagKey.equals(av.getTag()) && b != null) av.setImageBitmap(b);
+                    }
+                });
+            }
+
             v.setBackground(new ColorDrawable(pos == selected ? 0xFF17202E : 0x00000000));
             return v;
         }

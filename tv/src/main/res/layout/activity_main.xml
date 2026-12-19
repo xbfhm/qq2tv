@@ -2,32 +2,32 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
     android:background="@color/bg"
+    android:orientation="vertical"
     android:paddingLeft="34dp"
     android:paddingRight="34dp"
-    android:paddingTop="20dp"
-    android:paddingBottom="10dp">
+    android:paddingTop="18dp"
+    android:paddingBottom="8dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical">
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/header"
             android:textColor="@color/white"
-            android:textSize="24sp"
+            android:textSize="26sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/countText"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginLeft="16dp"
+            android:layout_marginLeft="14dp"
             android:textColor="@color/dim"
             android:textSize="15sp" />
 
@@ -37,17 +37,9 @@
             android:layout_weight="1" />
 
         <TextView
-            android:id="@+id/ipText"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="@color/dim"
-            android:textSize="15sp" />
-
-        <TextView
             android:id="@+id/statusText"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginLeft="22dp"
             android:text="@string/waiting"
             android:textColor="@color/warn"
             android:textSize="16sp" />
@@ -56,7 +48,7 @@
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:layout_marginTop="14dp"
+        android:layout_marginTop="12dp"
         android:background="@color/line" />
 
     <FrameLayout
@@ -71,8 +63,8 @@
             android:divider="@color/line"
             android:dividerHeight="1dp"
             android:listSelector="@android:color/transparent"
-            android:scrollbars="none"
-            android:paddingTop="4dp" />
+            android:paddingTop="4dp"
+            android:scrollbars="none" />
 
         <TextView
             android:id="@+id/emptyText"
@@ -86,10 +78,9 @@
     </FrameLayout>
 
     <TextView
-        android:id="@+id/footerText"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="6dp"
         android:gravity="center"
         android:text="@string/footer_hint"
         android:textColor="@color/dim"

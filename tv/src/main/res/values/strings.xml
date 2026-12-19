@@ -1,23 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">QQ 消息屏</string>
-    <string name="header">QQ 消息屏</string>
+    <string name="app_name">QQ</string>
+    <string name="header">消息</string>
     <string name="waiting">等待手机连接</string>
     <string name="connected">手机已连接</string>
-    <string name="empty_hint">还没有消息\n\n在手机上打开「QQ 消息屏 · 手机端」，\n给 QQ 通知授权后，来消息就会出现在这里</string>
-    <string name="footer_hint">遥控器：上下选择 · 左右翻页 · OK 展开全文 · 菜单键回复 · 长按菜单清空 · 返回退出</string>
+    <string name="empty_hint">还没有会话
+
+长按 OK 填好服务器地址和 token，
+QQ 消息会出现在这里</string>
+    <string name="footer_hint">上下选择会话 · OK 进入聊天 · 菜单键 看空间动态 · 长按 OK 设置服务器</string>
     <string name="compose_hint">用遥控器在下面输入内容（按 OK 调出电视键盘）</string>
     <string name="compose_ph">要发送的内容…</string>
     <string name="compose_send">发送</string>
-    <string name="compose_phone">改用手机输入</string>
+    <string name="compose_phone">手机扫码输入</string>
     <string name="compose_cancel">取消</string>
     <string name="settings_title">服务器设置</string>
     <string name="settings_hint">服务器地址和 token 都填 = 服务器模式（连 Linux QQ 服务器，可看全部消息/历史）；服务器地址留空保存 = 本机模式（手机端转发）。长按 OK 打开本页。</string>
     <string name="settings_server_label">服务器地址</string>
-    <string name="settings_server_hint">http://134.175.127.179:18080</string>
+    <string name="settings_server_hint">http://服务器IP:18080</string>
     <string name="settings_token_label">Token</string>
     <string name="settings_token_hint">桥接服务 token</string>
     <string name="settings_test">测试连接</string>
     <string name="settings_save">保存</string>
     <string name="settings_back">返回</string>
+    <string name="chat_hint">菜单键 输入消息 · OK 看大图 · 返回 退出</string>
+    <string name="qzone_title">好友动态</string>
+    <string name="phone_input_title">用手机扫码输入</string>
 </resources>

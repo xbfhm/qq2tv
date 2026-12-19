@@ -9,6 +9,11 @@ public class Message {
     public String key = "";
     public String peerType = "";
     public String peerId = "";
+    public String images = "";      // 逗号分隔的图片原始 URL
+    public String senderId = "";
+    public String peerName = "";
+    public String senderName = "";
+    public boolean self = false;
 
     public Message() {
     }

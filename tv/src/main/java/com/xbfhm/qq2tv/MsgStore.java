@@ -7,18 +7,16 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * 消息缓存：最近 200 条，落盘到应用私有目录，电视端重启也不丢。
- */
+/** 消息缓存（最近 400 条），落盘，电视重启不丢。 */
 public final class MsgStore {
 
     private static final String TAG = "QQ2TV";
-    private static final int MAX = 200;
+    private static final int MAX = 400;
     private static final MsgStore I = new MsgStore();
 
     private final List<Message> list = new ArrayList<Message>();
@@ -43,10 +41,6 @@ public final class MsgStore {
         return new ArrayList<Message>(list);
     }
 
-    public synchronized int size() {
-        return list.size();
-    }
-
     public synchronized void add(Message m) {
         if (m == null) return;
         list.add(0, m);
@@ -60,8 +54,7 @@ public final class MsgStore {
     }
 
     private File file() {
-        if (ctx == null) return null;
-        return new File(ctx.getFilesDir(), "messages.json");
+        return ctx == null ? null : new File(ctx.getFilesDir(), "messages.json");
     }
 
     private void load() {
@@ -91,6 +84,11 @@ public final class MsgStore {
                 m.key = o.optString("key", "");
                 m.peerType = o.optString("peerType", "");
                 m.peerId = o.optString("peerId", "");
+                m.images = o.optString("images", "");
+                m.senderId = o.optString("senderId", "");
+                m.peerName = o.optString("peerName", "");
+                m.senderName = o.optString("senderName", "");
+                m.self = o.optBoolean("self", false);
                 list.add(m);
             }
         } catch (Throwable t) {
@@ -100,7 +98,6 @@ public final class MsgStore {
                 try {
                     in.close();
                 } catch (Exception ignore) {
-                    // ignore
                 }
             }
         }
@@ -122,6 +119,11 @@ public final class MsgStore {
                 o.put("key", m.key);
                 o.put("peerType", m.peerType);
                 o.put("peerId", m.peerId);
+                o.put("images", m.images);
+                o.put("senderId", m.senderId);
+                o.put("peerName", m.peerName);
+                o.put("senderName", m.senderName);
+                o.put("self", m.self);
                 arr.put(o);
             }
             out = new FileOutputStream(f);
@@ -134,7 +136,6 @@ public final class MsgStore {
                 try {
                     out.close();
                 } catch (Exception ignore) {
-                    // ignore
                 }
             }
         }

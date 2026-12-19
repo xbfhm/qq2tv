@@ -62,8 +62,8 @@ jobs:
           tag_name: latest
           name: QQ 消息屏 最新构建
           body: |
-            电视端：QQ2TV-TV.apk（2.0.0，装在电视上，负责显示）
-            手机端：QQ2TV-Phone.apk（2.0.0，装在手机上，负责转发 QQ 通知）
+            电视端：QQ2TV-TV.apk（3.0.0，装在电视上，负责显示）
+            手机端：QQ2TV-Phone.apk（3.0.0，装在手机上，负责转发 QQ 通知）
           files: |
             dist/QQ2TV-TV.apk
             dist/QQ2TV-Phone.apk
